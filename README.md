@@ -1,6 +1,13 @@
-# PDF Module (pdf-module)
+# PDF 企業級核心與單據處理模組 (pdf-module)
 
-本專案為基於 **Spring Boot 4.1.1** 與 **Java 22** 開發的企業級 PDF 處理模組，採用 **DDD (領域驅動設計)** 與 **Clean Architecture / 六角形架構 (Ports & Adapters)**，整合 **OpenPDF**、**Eclipse BIRT** 與 **Apache PDFBox 3.x** 三大引擎，提供從「像素級生成、範本渲染、雙軌浮水印、安全加解密、數位簽章」到「逆向文字解析與圖片抽取」的一站式 PDF 能力。
+![Java](https://img.shields.io/badge/Java-22-orange)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1.1-brightgreen)
+![Architecture](https://img.shields.io/badge/Architecture-DDD%20%7C%20Clean%20%7C%20Hexagonal-blue)
+![Engines](https://img.shields.io/badge/Engines-OpenPDF%202.0.4%20%7C%20PDFBox%203.0.8%20%7C%20BIRT%204.20.0-purple)
+![Security](https://img.shields.io/badge/Security-BouncyCastle%201.80%20%7C%20AES--256%20%7C%20PAdES-red)
+![Tests](https://img.shields.io/badge/Tests-86%20Passed-brightgreen)
+
+> 企業級 PDF 生成、安全防護與逆向解析處理模組。嚴格遵循 **DDD**、**Clean Architecture** 與 **六角形架構 (Ports & Adapters)**，整合三大 PDF 引擎（OpenPDF / Apache PDFBox 3.x / Eclipse BIRT），涵蓋防孤兒像素級排版、視覺化範本渲染、雙軌防偽浮水印、AES-256 權限加解密、PKCS#7 / PAdES 增量數位簽章、結構化文字逆向解析與內嵌圖片 ZIP 抽取。
 
 ---
 
