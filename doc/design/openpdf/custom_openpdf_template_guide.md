@@ -540,5 +540,5 @@ public class DeliveryNoteController {
 > **5. 避免分頁資料剛好結束引發孤兒區塊 (Anti-Orphan Pagination)**  
 > 當表格明細筆數剛好填滿第一頁底部時，為避免結尾區塊（合計、條款、簽核）孤立在第二頁，範本必須套用「雙層防孤兒排版機制」（原子化複合結尾區塊 `setKeepTogether(true)` + 錨點明細牽引換頁演算法）。  
 > 詳細原理、動態資料量數學模型與完整範本實作請參閱專屬技術指南：  
-> [OpenPDF 動態資料量智慧防孤兒區塊排版技術指南 (openpdf_anti_orphan_pagination_guide.md)](file:///d:/桌面/ModuleWorkSpace/pdf-module/doc/design/openpdf/openpdf_anti_orphan_pagination_guide.md)。
+> [OpenPDF 動態資料量智慧防孤兒區塊排版技術指南 (openpdf_anti_orphan_pagination_guide.md)](openpdf_anti_orphan_pagination_guide.md)。
 

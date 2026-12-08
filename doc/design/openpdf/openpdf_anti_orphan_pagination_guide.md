@@ -239,7 +239,7 @@ private void renderBomAndFooterSections(Document document, PdfWriter writer,
   ```powershell
   .\mvnw.cmd test -Dtest=OpenPdfQuotationAdapterTest
   ```
-* **驗證結果**：全數通過 (`BUILD SUCCESS`, 6/6 tests passing)。
+* **驗證結果**：全數通過 (`BUILD SUCCESS`)。
 
 ---
 

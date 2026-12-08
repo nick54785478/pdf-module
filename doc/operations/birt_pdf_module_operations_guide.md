@@ -81,28 +81,28 @@ flowchart LR
 
 #### (A) 基本健康度與下載驗證 (儲存為本機 PDF)
 ```bash
-curl -X GET "http://localhost:8080/api/v1/quotations/template?download=true" \
+curl -X GET "${BASE_URL:-http://localhost:8080}/api/v1/quotations/template?download=true" \
      -o birt_quotation_test.pdf
 ```
-* **驗證方式**：開啟 `birt_quotation_test.pdf`，確認報價單具備完整單頭、BOM 物料表格（序號 1~20）、計算匯總與跨頁雙面頁碼。
+* **驗證方式**：開啟 `birt_quotation_test.pdf`，確認報價單具備完整單頭、BOM 物料表格、計算匯總與跨頁頁碼。
 
 #### (B) 檢查 HTTP 標頭 (驗證引擎版本與狀態碼)
 ```bash
-curl -I -X GET "http://localhost:8080/api/v1/quotations/template"
+curl -I -X GET "${BASE_URL:-http://localhost:8080}/api/v1/quotations/template"
 ```
 * **預期正確輸出**：
 ```http
 HTTP/1.1 200 OK
 Content-Type: application/pdf
-Content-Disposition: attachment; filename="QT-20261023-001_template.pdf"
+Content-Disposition: attachment; filename="<QUOTATION_ID>_template.pdf"
 X-Pdf-Engine: BIRT (Template)
-Content-Length: 64285
+Content-Length: <檔案位元組大小>
 ...
 ```
 
 #### (C) 傳入特定報價單單號
 ```bash
-curl -X GET "http://localhost:8080/api/v1/quotations/template?id=QT-2026-SPECIAL&download=true" \
+curl -X GET "${BASE_URL:-http://localhost:8080}/api/v1/quotations/template?id=QT-2026-SPECIAL&download=true" \
      -o quotation_special.pdf
 ```
 

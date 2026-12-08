@@ -4,9 +4,9 @@
 **Target Module:** `pdf-module` (`src/main/java/com/example/demo/infrastructure/openpdf`)  
 **Architecture Style:** Clean Architecture / Hexagonal Architecture (Ports & Adapters) -> Multi-Tenant Cloud-Native SaaS  
 **Related Documents:**
-* 🔗 回到 [技術設計文檔導覽 (doc/design/README.md)](file:///d:/桌面/ModuleWorkSpace/pdf-module/doc/design/README.md)
-* 🏛️ [OpenPDF 報表與文件範本生成整體架構設計](file:///d:/桌面/ModuleWorkSpace/pdf-module/doc/design/openpdf/openpdf_architecture_design.md)
-* 🛠️ [自定義業務單據範本開發實戰指南](file:///d:/桌面/ModuleWorkSpace/pdf-module/doc/design/openpdf/custom_openpdf_template_guide.md)
+* 🔗 回到 [技術設計文檔導覽 (doc/design/README.md)](../README.md)
+* 🏛️ [OpenPDF 報表與文件範本生成整體架構設計](openpdf_architecture_design.md)
+* 🛠️ [自定義業務單據範本開發實戰指南](custom_openpdf_template_guide.md)
 
 ---
 
@@ -14,11 +14,11 @@
 
 ### 1.1 現行架構剖析 (Current State)
 目前 `pdf-module` 中的 OpenPDF 子系統遵循極致純粹的六角形架構（Hexagonal Architecture）與領域驅動設計（DDD），建構了高內聚、低耦合的通用排版積木：
-* [OpenPdfFontProvider](file:///d:/桌面/ModuleWorkSpace/pdf-module/src/main/java/com/example/demo/infrastructure/openpdf/core/OpenPdfFontProvider.java)：單一中文字型快取（微軟正黑體 `MSJHL.TTC`），具備 4 階降級備援機制。
-* [OpenPdfStylePalette](file:///d:/桌面/ModuleWorkSpace/pdf-module/src/main/java/com/example/demo/infrastructure/openpdf/core/OpenPdfStylePalette.java)：靜態企業級深藍調色盤常數。
-* [OpenPdfCellFactory](file:///d:/桌面/ModuleWorkSpace/pdf-module/src/main/java/com/example/demo/infrastructure/openpdf/core/OpenPdfCellFactory.java)：無狀態儲存格與行排版工廠。
-* [OpenPdfPageEventHelper](file:///d:/桌面/ModuleWorkSpace/pdf-module/src/main/java/com/example/demo/infrastructure/openpdf/core/OpenPdfPageEventHelper.java)：防孤兒頁智慧偵測與雙階段總頁數印製。
-* [BomQuotationPdfTemplate](file:///d:/桌面/ModuleWorkSpace/pdf-module/src/main/java/com/example/demo/infrastructure/openpdf/template/impl/BomQuotationPdfTemplate.java)：純 Java 代碼寫死的物料清單報價單排版範本。
+* [OpenPdfFontProvider](../../../src/main/java/com/example/demo/infrastructure/openpdf/core/OpenPdfFontProvider.java)：單一中文字型快取（微軟正黑體 `MSJHL.TTC`），具備 4 階降級備援機制。
+* [OpenPdfStylePalette](../../../src/main/java/com/example/demo/infrastructure/openpdf/core/OpenPdfStylePalette.java)：靜態企業級深藍調色盤常數。
+* [OpenPdfCellFactory](../../../src/main/java/com/example/demo/infrastructure/openpdf/core/OpenPdfCellFactory.java)：無狀態儲存格與行排版工廠。
+* [OpenPdfPageEventHelper](../../../src/main/java/com/example/demo/infrastructure/openpdf/core/OpenPdfPageEventHelper.java)：防孤兒頁智慧偵測與雙階段總頁數印製。
+* [BomQuotationPdfTemplate](../../../src/main/java/com/example/demo/infrastructure/openpdf/template/impl/BomQuotationPdfTemplate.java)：純 Java 代碼實作的物料清單報價單排版範本。
 
 ### 1.2 SaaS 化轉型挑戰與瓶頸
 當本模組由「單一企業專屬內部系統」擴充為面向公有雲或私有雲的 **多租戶 SaaS PDF 平台（PDF Generation as a Service）** 時，面臨以下關鍵架構瓶頸：
@@ -105,7 +105,7 @@ flowchart TB
 ### 維度一：多租戶視覺與品牌動態化 (Multi-Tenant Theming & Branding)
 
 #### 1. 靜態色彩改造為動態主題上下文
-* **現狀**：[OpenPdfStylePalette.java](file:///d:/桌面/ModuleWorkSpace/pdf-module/src/main/java/com/example/demo/infrastructure/openpdf/core/OpenPdfStylePalette.java) 定義了固定的 `PRIMARY_NAVY`, `ACCENT_BLUE`, `BORDER_GRAY`。
+* **現狀**：[OpenPdfStylePalette.java](../../../src/main/java/com/example/demo/infrastructure/openpdf/core/OpenPdfStylePalette.java) 定義了固定的 `PRIMARY_NAVY`, `ACCENT_BLUE`, `BORDER_GRAY`。
 * **演進規格**：
   * 定義 `TenantTheme` 值物件（Value Object），支援自租戶組態或資料庫載入：
     ```java
@@ -122,7 +122,7 @@ flowchart TB
     ```
   * 將原本 `OpenPdfStylePalette` 升級為 `TenantThemeRegistry`，提供快取與預設風格降級機制。
 
-#### 2. 儲存格工廠動態化 ([OpenPdfCellFactory](file:///d:/桌面/ModuleWorkSpace/pdf-module/src/main/java/com/example/demo/infrastructure/openpdf/core/OpenPdfCellFactory.java))
+#### 2. 儲存格工廠動態化 ([OpenPdfCellFactory](../../../src/main/java/com/example/demo/infrastructure/openpdf/core/OpenPdfCellFactory.java))
 * 由原本無狀態的靜態工具類別，演進為接收 `TenantTheme` 的組件工廠。
 * 儲存格的邊距 (Padding)、字體大小 (Font Size)、外框線粗細與圓角，均依租戶指定之 `Density` 進行等比例自適應縮放。
 
@@ -135,7 +135,7 @@ flowchart TB
 ### 維度二：字型庫池化與雲端多層快取 (Tenant Font Pool & Cloud Cache)
 
 #### 1. 痛點與現狀
-[OpenPdfFontProvider.java](file:///d:/桌面/ModuleWorkSpace/pdf-module/src/main/java/com/example/demo/infrastructure/openpdf/core/OpenPdfFontProvider.java) 目前在 JVM 啟動時單例載入微軟正黑體（約 12MB）。在多租戶場景下，若 1,000 個租戶各自上傳 20MB 的客製字型，直接載入 JVM 將耗費 20GB 記憶體，引發嚴重的記憶體耗盡。
+[OpenPdfFontProvider.java](../../../src/main/java/com/example/demo/infrastructure/openpdf/core/OpenPdfFontProvider.java) 目前在 JVM 啟動時單例載入微軟正黑體（約 12MB）。在多租戶場景下，若 1,000 個租戶各自上傳 20MB 的客製字型，直接載入 JVM 將耗費 20GB 記憶體，引發嚴重的記憶體耗盡。
 
 #### 2. 兩級快取架構設計 (Two-Tier Font Cache)
 * **L1 快取（JVM Heap In-Memory LRU Cache）**：
@@ -158,7 +158,7 @@ flowchart TB
 ### 維度三：範本解耦與宣告式排版引擎 (Schema-Driven Template Engine)
 
 #### 1. 現狀問題
-[BomQuotationPdfTemplate.java](file:///d:/桌面/ModuleWorkSpace/pdf-module/src/main/java/com/example/demo/infrastructure/openpdf/template/impl/BomQuotationPdfTemplate.java) 採用純 Java 實作繪製：
+[BomQuotationPdfTemplate.java](../../../src/main/java/com/example/demo/infrastructure/openpdf/template/impl/BomQuotationPdfTemplate.java) 採用純 Java 實作繪製：
 * 增加欄位、調整表格寬度比例 `setWidths(new float[]{5f, 18f, 25f...})` 均為寫死常數。
 * 租戶無法自主變更版面結構。
 
@@ -236,7 +236,7 @@ flowchart TB
 ### 維度五：企業安全、數據防洩密與動態浮水印 (DLP & Tenant Compliance)
 
 #### 1. 使用者動態審核與防外洩浮水印 (DLP Dynamic Watermarking)
-* **現狀**：[OpenPdfWatermarkStyle.java](file:///d:/桌面/ModuleWorkSpace/pdf-module/src/main/java/com/example/demo/infrastructure/openpdf/core/OpenPdfWatermarkStyle.java) 支援自訂靜態文字。
+* **現狀**：[OpenPdfWatermarkStyle.java](../../../src/main/java/com/example/demo/infrastructure/openpdf/core/OpenPdfWatermarkStyle.java) 支援自訂靜態文字。
 * **演進規格**：
   * 支援動態環境變數替換注入：
     ```text
@@ -245,7 +245,7 @@ flowchart TB
   * 提供「隱形盲水印（Zero-Visibility Steganography）」模式：於文字字距（Kerning）或底色中嵌入微小二進位擾動編碼，當員工外洩截圖時，可透過演算法反查洩密者帳號與時間。
 
 #### 2. 租戶獨立 PKCS#12 數位憑證與雲端 KMS / HSM
-* 現行架構將 `enterprise_signer.p12` 儲存於專案資源目錄中。
+* 現行本機開發架構採用本機檔案形式之 PKCS#12 金鑰庫（如 `enterprise_signer.p12`，透過 `.gitignore` 排除不進版控）。
 * SaaS 模式下：
   * 各租戶上傳自身企業憑證與私鑰，儲存至 **AWS Secrets Manager / Azure Key Vault / HashiCorp Vault**，禁止明文落盤。
   * 對於金融與政企租戶，支援無私鑰導出模式：透過 **Cloud KMS / HSM API** 進行遠端 PKCS#7 增量雜湊簽名。

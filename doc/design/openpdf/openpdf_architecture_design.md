@@ -31,12 +31,12 @@ graph TD
 
     subgraph Application ["Application Layer (應用層)"]
         UseCase["GenerateQuotationPdfUseCase<br/>(業務調度 UseCase)"]
-        Port["QuotationPdfPort (Outbound Port)<br/>byte[] generate(QuotationGottenResult)"]
+        Port["QuotationPdfGeneratorPort (Outbound Port)<br/>byte[] generateQuotationPdf(QuotationGottenResult, String)"]
         DTO["QuotationGottenResult<br/>(純資料載體 DTO)"]
     end
 
     subgraph Infrastructure ["Infrastructure Layer (基礎設施層)"]
-        Adapter["OpenPdfQuotationAdapter<br/>(實作 QuotationPdfPort)"]
+        Adapter["OpenQuotationPdfGeneratorAdapter<br/>(實作 QuotationPdfGeneratorPort)"]
         
         subgraph Templates ["Business Templates (業務範本層)"]
             Template["BomQuotationPdfTemplate<br/>(物料清單報價單版面編排與專屬頁碼)"]
@@ -69,10 +69,10 @@ graph TD
 應用層完全不依賴 OpenPDF 任何類別，維持 100% 技術獨立。
 
 #### 輸出端口 (Outbound Port)
-- **檔案路徑**：`src/main/java/com/example/demo/application/port/out/QuotationPdfPort.java`
-- **職責**：定義產出報價單 PDF 之業務契約。
+- **檔案路徑**：`src/main/java/com/example/demo/application/port/out/QuotationPdfGeneratorPort.java`
+- **職責**：定義產出報價單 PDF 之業務契約（支援選擇性傳入浮水印文字）。
 ```java
-public interface QuotationPdfPort {
+public interface QuotationPdfGeneratorPort {
     /**
      * 依據報價單資料生成 PDF 文件位元組陣列
      *
@@ -80,6 +80,15 @@ public interface QuotationPdfPort {
      * @return PDF 二進位位元組陣列
      */
     byte[] generateQuotationPdf(QuotationGottenResult quotation);
+
+    /**
+     * 依據報價單資料與浮水印文字生成 PDF 文件位元組陣列
+     *
+     * @param quotation     報價單完整資訊 (強型別 DTO)
+     * @param watermarkText 選填之浮水印文字
+     * @return PDF 二進位位元組陣列
+     */
+    byte[] generateQuotationPdf(QuotationGottenResult quotation, String watermarkText);
 }
 ```
 
@@ -244,7 +253,6 @@ public class OpenQuotationPdfGeneratorAdapter implements QuotationPdfGeneratorPo
 #### ② 通用浮水印蓋印外向適配器：`OpenPdfWatermarkExecutorAdapter`
 - **檔案路徑**：`src/main/java/com/example/demo/infrastructure/adapter/OpenPdfWatermarkExecutorAdapter.java`
 - **職責**：實作 `PdfWatermarkExecutorPort`，透過 `PdfReader` 與 `PdfStamper`，專門為 Eclipse BIRT 報表生成後之後製蓋印，以及外部上傳之既有二進位 PDF 檔案進行通用浮水印疊加。
-```
 
 ### 3.5 智慧防孤兒區塊排版機制 (Anti-Orphan Block Layout Mechanism)
 

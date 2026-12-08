@@ -1,398 +1,387 @@
 # PDF Module (pdf-module)
 
-本專案為基於 **Spring Boot** 與 **Java 21** 開發的 PDF 模組，採用 **DDD (領域驅動設計)** 與 **Clean Architecture / 六角形架構 (Ports & Adapters)** 設計原則。
+本專案為基於 **Spring Boot 4.1.1** 與 **Java 22** 開發的企業級 PDF 處理模組，採用 **DDD (領域驅動設計)** 與 **Clean Architecture / 六角形架構 (Ports & Adapters)**，整合 **OpenPDF**、**Eclipse BIRT** 與 **Apache PDFBox 3.x** 三大引擎，提供從「像素級生成、範本渲染、雙軌浮水印、安全加解密、數位簽章」到「逆向文字解析與圖片抽取」的一站式 PDF 能力。
 
 ---
 
 ## 目錄導覽
 
-- [專案簡介](#專案簡介)
+- [核心功能全景](#核心功能全景)
+- [文件索引中樞](#文件索引中樞)
+  - [依任務情境快速查找](#依任務情境快速查找)
+  - [完整專案文件目錄](#完整專案文件目錄)
+- [系統架構與設計精要](#系統架構與設計精要)
+  - [六角形架構總覽圖](#六角形架構總覽圖)
+  - [五大核心設計亮點](#五大核心設計亮點)
+- [專案結構與分層職責](#專案結構與分層職責)
+- [REST API 端點與 Swagger UI](#rest-api-端點與-swagger-ui)
 - [核心技術堆疊](#核心技術堆疊)
-- [架構規範與目錄結構](#架構規範與目錄結構)
-  - [目錄結構樹狀圖](#目錄結構樹狀圖)
-  - [分層職責說明](#分層職責說明)
-- [技術設計與架構文檔導覽](#技術設計與架構文檔導覽)
-  - [三大技術體系與專案文檔](#三大技術體系與專案文檔)
-- [命名規範 (9 大類別)](#命名規範-9-大類別)
-- [Apache PDFBox 3.x 安全防護、數位簽章與圖片抽取體系](#apache-pdfbox-3x-安全防護數位簽章與圖片抽取體系)
-- [REST API 端點說明 (報價單生成與解析)](#rest-api-端點說明-報價單生成與解析)
-  - [OpenAPI 3.0 與 Swagger UI 互動式文件](#openapi-30-與-swagger-ui-互動式文件)
-- [開發與測試規範](#開發與測試規範)
-- [建置與測試指令](#建置與測試指令)
+- [命名規範與開發準則](#命名規範與開發準則)
+- [快速開始與建置指令](#快速開始與建置指令)
 
 ---
 
-## 專案簡介
+## 核心功能全景
 
-`pdf-module` 定位為專門提供 PDF 處理能力之功能模組（包含 PDF 生成、操作、解析等），以高度內聚、低耦合的六角形架構隔離外部依賴，確保商業應用邏輯純淨且易於擴展。
+本模組依據不同業務場景選用最適配的底層引擎，並透過應用層 Port 嚴格隔離技術細節：
 
----
-
-## 核心技術堆疊
-
-- **Java Version**：21
-- **Framework**：Spring Boot 4.1.1 (包含 Spring WebMvc, Spring Validation)
-- **Validation**：Jakarta Validation + Hibernate Validator
-- **OpenAPI / API Docs**：SpringDoc OpenAPI 2.8.5 (Swagger UI 3.0)
-- **PDF / Security Libraries**：
-  - [OpenPDF](https://github.com/LibrePDF/OpenPDF) 2.0.4 (PDF 生成、蓋印浮水印、128-bit 權限加密、密碼驗證解鎖、PKCS#7 數位簽署)
-  - [Apache PDFBox](https://pdfbox.apache.org/) 3.0.8 (二進位文字逆向抽取、內嵌圖片二進位抽取與 ZIP 封裝、256-bit AES 最高等級加密、安全限制解除、PKCS#7 增量數位簽署與自定義簽章規範體系)
-  - [BouncyCastle](https://www.bouncycastle.org/) 1.80 (PKCS#12 金鑰庫解析、X.509 憑證鏈處理與密碼編譯演算法)
-  - [Eclipse BIRT Runtime](https://eclipse.dev/birt/) 4.20.0 (視覺化報表設計範本渲染)
-- **Persistence**：Spring Data JPA + H2 Database (in-memory)
-- **Testing**：JUnit 5, Spring Boot Test, Mockito
+| 核心功能 | 能力說明 | 底層引擎 | 核心 Port / Adapter | API 端點 | 深入文件 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **程式化高精確生成** | 像素級排版、通用積木組裝、雙層防孤兒分頁演算法 | `OpenPDF 2.0.4` | `QuotationPdfGeneratorPort` → `OpenQuotationPdfGeneratorAdapter` | `GET /api/v1/quotations/openpdf` | [架構設計](doc/design/openpdf/openpdf_architecture_design.md) · [防孤兒分頁](doc/design/openpdf/openpdf_anti_orphan_pagination_guide.md) |
+| **視覺化範本報表生成** | `.rptdesign` XML 版面與程式碼解耦、單例引擎生命週期託管 | `Eclipse BIRT 4.20.0` | `ReportGeneratorPort` → `BirtReportAdapter` | `GET /api/v1/quotations/template` *(別名 `/birt`)* | [BIRT 架構與排障](doc/design/birt/birt_pdf_module_operations_guide.md) |
+| **雙軌防偽浮水印** | 支援「生成時單次繪製」與「既有 PDF 通用後製蓋印」，可自訂鋼印樣式 | `OpenPDF 2.0.4` | `PdfWatermarkExecutorPort` → `OpenPdfWatermarkExecutorAdapter` | `POST /api/v1/quotations/watermark` | [雙軌浮水印架構](doc/design/openpdf/openpdf_architecture_design.md) |
+| **256-bit AES 加解密** | AES-256 加密、8 項細粒度權限控管、無損解密與密碼錯誤攔截 | `Apache PDFBox 3.0.8` | `PdfSecurityExecutorPort` → `PdfBoxSecurityExecutorAdapter` | `POST /api/v1/quotations/encrypt`<br>`POST /api/v1/quotations/decrypt` | [安全防護設計](doc/design/pdfbox/pdfbox_security_signature_design.md) |
+| **PKCS#7 / PAdES 數位簽章** | 增量簽署 (`saveIncremental`)、單據範本感知規範、雙線視覺防偽鋼印 | `PDFBox 3.0.8` + `BouncyCastle 1.80` | `PdfSecurityExecutorPort` + `PdfSignaturePolicy` + `PdfVisualSignatureCustomizer` | `POST /api/v1/quotations/sign` | [簽章體系設計](doc/design/pdfbox/pdfbox_security_signature_design.md) · [憑證與實戰指南](doc/design/pdfbox/pdf_digital_signature_workflow_and_secret_guide.md) |
+| **結構化文字逆向解析** | 兩階段管線（全文幾何抽取 → 正則狀態機剖析）還原為強型別 DTO | `Apache PDFBox 3.0.8` | `PdfExtractorPort` → `PdfExtractorAdapter`<br>`QuotationParserPort` → `TextQuotationParserAdapter` | `POST /api/v1/quotations/parse` | [解析器開發指南](doc/design/pdfbox/pdf_parser_development_guide.md) |
+| **內嵌圖片抽取與封裝** | 單圖抽取、多頁批次抽取、記憶體 ZIP 串流壓縮與 Base64 輸出 | `Apache PDFBox 3.0.8` | `PdfImageExtractorPort` → `PdfBoxImageExtractorAdapter` | Outbound Port 程式化呼叫 | [圖片抽取設計說明](#4-內嵌圖片二進位抽取與-zip-封裝) |
 
 ---
 
-## 架構規範與目錄結構
+## 文件索引中樞
 
-本模組嚴格遵循專案內的架構準則（參照 `.agents/AGENTS.md`）：
+本專案將架構分析、實作教學、維運排障與測試情境獨立沉澱於 `doc/` 目錄。建議先從下方情境快速定位對應文件，或直接進入總導覽入口：[技術設計文檔導覽](doc/design/README.md) · [測試情境總覽](doc/test/README.md) · [工作區架構規範 (.agents/AGENTS.md)](.agents/AGENTS.md)。
 
-### 目錄結構樹狀圖
+### 依任務情境快速查找
 
-```text
-src/main/java/com/example/demo/
-├── PdfModuleApplication.java
-│
-├── domain/                                          # 領域層 (Domain Layer)
-│   └── package-info.java                            # 純淨領域目錄，嚴禁依賴外部框架 (Spring/JPA/Lombok)
-│
-├── application/                                     # 應用層 (Application Layer)
-│   ├── port/
-│   │   ├── in/                                      # 輸入端口 (Inbound Ports / Use Cases，結尾為 UseCase)
-│   │   │   ├── GenerateQuotationPdfUseCase.java     # 產出報價單 PDF 用例介面 (OpenPDF 程式化)
-│   │   │   ├── GenerateTemplateQuotationPdfUseCase.java # 產出報價單 PDF 用例介面 (BIRT 範本驅動)
-│   │   │   ├── ParseQuotationPdfUseCase.java        # 解析報價單 PDF 用例介面 (PDFBox 逆向解析)
-│   │   │   ├── AddWatermarkUseCase.java             # 通用 PDF 加蓋浮水印用例介面
-│   │   │   ├── EncryptPdfUseCase.java               # PDF 安全加密與權限控管用例介面
-│   │   │   ├── DecryptPdfUseCase.java               # 受保護 PDF 密碼解密用例介面
-│   │   │   ├── SignPdfUseCase.java                  # PDF PKCS#7 數位簽章用例介面
-│   │   │   └── package-info.java
-│   │   └── out/                                     # 輸出端口 (Outbound Ports，結尾為 Port)
-│   │       ├── QuotationPdfGeneratorPort.java       # 報價單 PDF 產出業務輸出端口 (支援生成時單次印製浮水印)
-│   │       ├── QuotationParserPort.java             # 報價單內容解析輸出端口
-│   │       ├── MockServicePort.java                 # 報價單模擬資料提供輸出端口
-│   │       ├── PdfExtractorPort.java                # PDF 抽取輸出端口 (基於 PDFBox)
-│   │       ├── ReportGeneratorPort.java             # 報表生成輸出端口 (業務語意)
-│   │       ├── PdfWatermarkExecutorPort.java        # PDF 通用浮水印蓋印輸出端口
-│   │       ├── PdfSecurityExecutorPort.java         # PDF 安全加密、解密與數位簽章輸出端口
-│   │       ├── PdfImageExtractorPort.java           # PDF 圖片抽取輸出端口 (單圖/批次/ZIP 封裝)
-│   │       └── package-info.java
-│   ├── service/                                     # 應用服務 (實作 UseCase 介面，協調流程)
-│   │   └── QuotationApplicationService.java         # 報價單業務應用服務 (Inbound Adapter)
-│   ├── shared/                                      # 跨業務共用資料模型與載體 (Shared Components)
-│   │   ├── command/                                 # 業務命令物件 (V + N + Command)
-│   │   │   ├── ParseQuotationPdfCommand.java        # 上傳並解析報價單 PDF 命令
-│   │   │   ├── AddWatermarkCommand.java             # 上傳並加蓋浮水印 PDF 命令
-│   │   │   ├── EncryptPdfCommand.java               # PDF 加密與權限設定命令 (全面採用 PDFBox 256-bit AES)
-│   │   │   ├── DecryptPdfCommand.java               # 受保護 PDF 解密命令 (全面採用 PDFBox)
-│   │   │   ├── SignPdfCommand.java                  # PKCS#7 數位簽章命令 (支援指定範本 templateName/認證等級/子過濾器)
-│   │   │   └── package-info.java
-│   │   ├── query/                                   # 業務查詢物件 (V + N + Query)
-│   │   │   ├── GetQuotationQuery.java               # 取得報價單查詢物件 (包含 ID 與浮水印)
-│   │   │   └── package-info.java
-│   │   ├── security/                                # 安全與數位簽章共用領域枚舉 (純 Java)
-│   │   │   ├── PdfCertificationLevel.java           # 簽章認證與修改許可等級 (DocMDP 0~3)
-│   │   │   └── PdfSignatureSubFilter.java           # PKCS#7 / PAdES 子過濾器枚舉
-│   │   ├── dto/                                     # 查詢資料傳輸物件 (純資料載體，禁止包含轉換邏輯)
-│   │   │   ├── QuotationGottenResult.java           # 報價單完整資訊資料載體
-│   │   │   ├── QuotationItemGottenResult.java       # 報價單物料明細項目載體
-│   │   │   ├── PdfTextPositionGottenResult.java     # 文字座標查詢結果 DTO
-│   │   │   ├── PdfColumnRect.java                   # 表格欄位區域定義 DTO
-│   │   │   ├── PdfImageGottenResult.java            # PDF 抽取圖片資料傳輸載體 (包含二進位與 Base64)
-│   │   │   └── package-info.java
-│   │   └── package-info.java
-│   ├── view/                                        # 查詢投影物件 (純資料載體，提供唯讀投影)
-│   └── assembler/                                   # 應用層組裝器 (負責領域物件與 DTO/View/報表參數互轉)
-│       ├── QuotationReportAssembler.java            # BIRT 報表參數與腳本資料集防腐組裝器
-│       └── package-info.java
-│
-├── infrastructure/                                  # 基礎設施層 (Infrastructure Layer - Outbound Adapters)
-│   ├── persistence/
-│   │   ├── entity/                                  # ORM 資料庫實體 (*JpaEntity)
-│   │   └── repository/                              # Spring Data JPA 介面 (*JpaRepository)
-│   ├── messaging/                                   # 訊息佇列介接模組 (*MqProducer, *MqConsumer)
-│   ├── openpdf/                                     # OpenPDF 報表與文件範本生成子系統
-│   │   ├── core/                                    # 【通用排版積木】
-│   │   │   ├── OpenPdfFontProvider.java             # 字體單例快取 (MSJHL.TTC) 與階層樣式提供者
-│   │   │   ├── OpenPdfStylePalette.java             # 企業排版調色盤與視覺幾何常數
-│   │   │   ├── OpenPdfCellFactory.java              # 儲存格與行排版工廠
-│   │   │   ├── OpenPdfWatermarkStyle.java           # 通用浮水印視覺樣式配置值物件 (提供通用預設樣式與 Builder)
-│   │   │   └── OpenPdfPageEventHelper.java          # 頁首頁尾生命週期鈎子、雙階段總頁數填寫與排版度量事件基底
-│   │   └── template/                                # 【業務範本層】
-│   │       ├── PdfDocumentTemplate.java             # PDF 業務範本通用抽象契約 (提供簽章規範與浮水印 Hook)
-│   │       └── impl/                                # 【具體範本實作】
-│   │           └── BomQuotationPdfTemplate.java     # 物料清單 (BOM) 報價單專屬排版實作 (定義專屬頁碼、浮水印與簽章規範)
-│   ├── pdfbox/                                      # Apache PDFBox 3.x 安全與簽章子系統
-│   │   └── security/                                # 安全與數位簽章子系統
-│   │       ├── policy/                              # 【自定義數位簽章規範體系 (Policy)】
-│   │       │   ├── PdfSignaturePolicy.java          # 數位簽章規範抽象契約介面
-│   │       │   ├── DefaultPdfSignaturePolicy.java   # @Primary 企業預設標準簽章規範 (Adobe.PPKLite)
-│   │       │   ├── PAdESCompliantSignaturePolicy.java # 歐盟 PAdES / CAdES 高級電子簽章規範 (DocMDP=2)
-│   │       │   └── StrictArchivalSignaturePolicy.java # 嚴格法務存檔封存規範 (DocMDP=1 禁止任何變更)
-│   │       ├── customizer/                          # 【視覺印章外觀客製化繪製體系 (Customizer)】
-│   │       │   ├── PdfVisualSignatureCustomizer.java # 自定義視覺印章繪製外觀介面
-│   │       │   ├── DefaultPdfBoxVisualSignatureCustomizer.java # @Primary 微軟正黑體雙線防偽鋼印客製化器
-│   │       │   └── BomQuotationVisualSignatureCustomizer.java # BOM 報價單專屬硃砂紅/金銅原物料放行鋼印
-│   │       └── BouncyCastlePdfBoxSignatureInterface.java # PDFBox 增量 PKCS#7 簽名介面實作
-│   └── adapter/                                     # 出境適配器 (實作 Application 層 Outbound Port)
-│       ├── OpenQuotationPdfGeneratorAdapter.java    # 實作 QuotationPdfGeneratorPort 之 OpenPDF 適配器
-│       ├── TextQuotationParserAdapter.java          # 實作 QuotationParserPort 之文字與語法剖析適配器
-│       ├── MockServiceAdapter.java                  # 實作 MockServicePort 之模擬範本資料適配器
-│       ├── PdfExtractorAdapter.java                 # 實作 PdfExtractorPort 之 Apache PDFBox 適配器
-│       ├── BirtReportAdapter.java                   # 實作 ReportGeneratorPort 之 Eclipse BIRT 適配器
-│       ├── OpenPdfWatermarkExecutorAdapter.java     # 實作 PdfWatermarkExecutorPort 之通用浮水印蓋印適配器
-│       ├── OpenPdfSecurityExecutorAdapter.java      # 實作 PdfSecurityExecutorPort 之 OpenPDF 安全適配器
-│       ├── PdfBoxSecurityExecutorAdapter.java       # @Primary 實作 PdfSecurityExecutorPort (全面接納 PDFBox 核心引擎)
-│       ├── PdfBoxImageExtractorAdapter.java         # 實作 PdfImageExtractorPort 之 PDFBox 圖片抽取適配器
-│       └── package-info.java
-│
-├── presentation/                                    # 表現層 (Presentation Layer - Inbound Adapters)
-│   ├── controller/                                  # REST Controller API 介面 (*Controller)
-│   │   ├── QuotationController.java                 # 報價單 PDF 生成、加解密與簽章控制器 (支援 template 參數)
-│   │   └── package-info.java
-│   ├── exception/                                   # 表現層例外處理 (*ExceptionHandler)
-│   │   └── GlobalExceptionHandler.java              # 表現層全域例外處理器 (@RestControllerAdvice)
-│   ├── resource/
-│   │   ├── in/                                      # 請求資料載體 (V + N + Resource，純資料載體，支援 Jakarta Validation)
-│   │   │   ├── GetQuotationPdfResource.java         # 取得報價單 PDF 請求資料載體 (包含 @Size, @Pattern 檢核)
-│   │   │   ├── GenerateQuotationPdfResource.java    # 產出報價單 PDF 請求資料載體 (包含 @NotBlank, @Valid 檢核)
-│   │   │   └── QuotationItemResource.java           # 報價單明細項目資料載體 (包含 @Positive, @NotNull 檢核)
-│   │   └── out/                                     # 回應資料載體 (N + Ved + Resource，純資料載體)
-│   │       ├── QuotationParsedResource.java         # 報價單 PDF 解析回傳結構化資料載體
-│   │       ├── QuotationItemParsedResource.java     # 報價單明細項目解析回傳載體
-│   │       ├── ErrorOccurredResource.java           # 全域錯誤回應資料載體 (HTTP Status, 錯誤訊息, 欄位清單)
-│   │       └── package-info.java
-│   └── assembler/                                   # 表現層防腐組裝器 (*ResourceAssembler)
-│       ├── QuotationResourceAssembler.java          # 報價單 Resource <-> DTO / Query 防腐層組裝器
-│       └── package-info.java
-│
-└── config/                                          # 配置層 (Configuration Layer - The Dirtiest Layer)
-    ├── OpenApiConfig.java                           # OpenAPI 3.0 與 Swagger UI 全域元資料配置 (@Configuration)
-    ├── PdfFontProperties.java                       # PDF 字體外部化配置屬性類 (@ConfigurationProperties(prefix = "pdf.font"))
-    └── package-info.java                            # Spring @Configuration、Bean 裝配與全域設定
+| 我現在想做什麼？ | 建議優先閱讀 |
+| :--- | :--- |
+| **快速了解三大 PDF 引擎選型與整體六角架構** | [技術設計文檔導覽 (doc/design/README.md)](doc/design/README.md) |
+| **新增一張業務單據 PDF 範本**（如出貨單、採購單） | [自定義 OpenPDF 業務範本開發實戰指南 (6 步驟)](doc/design/openpdf/custom_openpdf_template_guide.md) |
+| **解決報表跨頁「孤兒簽章頁」排版問題** | [動態資料量智慧防孤兒區塊排版技術指南](doc/design/openpdf/openpdf_anti_orphan_pagination_guide.md) |
+| **客製化單據專屬數位簽章規範、外觀印章或管理憑證密鑰** | [PDFBox 安全防護與範本簽章設計](doc/design/pdfbox/pdfbox_security_signature_design.md) → [數位簽章流程與 Secret 指南](doc/design/pdfbox/pdf_digital_signature_workflow_and_secret_guide.md) |
+| **用 Swagger / cURL 驗證加解密、簽章與 Adobe 信任清單** | [PDF 數位簽章與安全防護完整測試情境指南](doc/test/pdf_digital_signature_test_scenarios.md) |
+| **開發 PDF 逆向解析與文字狀態機剖析器** | [PDF 結構化文字抽取與狀態機剖析開發指南](doc/design/pdfbox/pdf_parser_development_guide.md) |
+| **維護 BIRT `.rptdesign`、Docker 中文字型部署與排障** | [Eclipse BIRT 架構與維運排障手冊](doc/design/birt/birt_pdf_module_operations_guide.md) · [維運人員專屬手冊](doc/operations/birt_pdf_module_operations_guide.md) |
+| **規劃多租戶 SaaS 化演進**（動態主題、雲端字型池、JSON DSL） | [OpenPDF SaaS 多租戶架構演進與擴充規劃技術手冊](doc/design/openpdf/openpdf_saas_evolution_roadmap.md) |
+| **查閱本專案 DDD / Clean Architecture / BDD 開發紅線** | [工作區開發規範與架構準則 (.agents/AGENTS.md)](.agents/AGENTS.md) |
 
-doc/
-├── design/                                          # 技術設計與架構規範 (依技術分目錄)
-│   ├── README.md                                    # 技術設計文檔總覽導覽
-│   ├── openpdf/                                     # 【OpenPDF 技術體系】
-│   │   ├── openpdf_architecture_design.md           # OpenPDF 報表生成整體架構設計
-│   │   ├── custom_openpdf_template_guide.md         # 自定義業務單據範本開發實戰指南 (6 步驟)
-│   │   ├── openpdf_anti_orphan_pagination_guide.md  # 動態資料量智慧防孤兒區塊排版技術指南
-│   │   └── openpdf_saas_evolution_roadmap.md        # OpenPDF SaaS 多租戶架構演進與擴充規劃技術手冊
-│   ├── birt/                                        # 【Eclipse BIRT 技術體系】
-│   │   └── birt_pdf_module_operations_guide.md      # Eclipse BIRT 報表架構與維運排障手冊
-│   └── pdfbox/                                      # 【Apache PDFBox 技術體系】
-│       ├── pdf_parser_development_guide.md          # PDF 結構化文字抽取與狀態機剖析開發指南
-│       ├── pdfbox_security_signature_design.md      # PDFBox 3.x 256-bit 安全防護、數位簽章與範本自定義規範體系設計文檔
-│       └── pdf_digital_signature_workflow_and_secret_guide.md # PDF 數位簽章完整流程與憑證密鑰管理實戰指南 (含 ByteRange 與 Secret 取得)
-├── operations/                                      # 維運與生產部署手冊
-│   └── birt_pdf_module_operations_guide.md          # 維運人員專屬操作手冊
-└── test/                                            # 測試情境與驗證手冊
-    ├── README.md                                    # 測試文件總覽導覽
-    └── pdf_digital_signature_test_scenarios.md      # PDF 數位簽章與安全防護完整測試情境指南 (Swagger/cURL/Adobe驗證)
+### 完整專案文件目錄
 
-src/main/resources/
-├── application.properties                           # 應用程式配置檔 (包含字符編碼、OpenAPI 路徑、pdf.font.* 字型路徑)
-├── fontsConfig.xml                                  # BIRT 報表字體配置檔
-├── fonts/
-│   └── MSJHL.TTC                                    # 微軟正黑體 Light (微軟正黑 TrueType Collection 字體)
-├── templates/
-│   └── bom_quotation_template.rptdesign             # Eclipse BIRT 報價單報表設計範本
-└── example/
-    └── bom_quotation_template.pdf                   # 物料清單 (BOM) 報價單 PDF 範本
+| 分類 | 文件名稱與連結 | 核心內容摘要 | 目標讀者 |
+| :--- | :--- | :--- | :--- |
+| **總覽入口** | [doc/design/README.md](doc/design/README.md) | 三大技術引擎選型矩陣、六角架構全景圖、FAQ 速查 | 全體成員 |
+| **總覽入口** | [doc/test/README.md](doc/test/README.md) | 測試文件清單與自動化測試快速指令 | QA / 開發者 |
+| **開發準則** | [.agents/AGENTS.md](.agents/AGENTS.md) | DDD 純淨領域規則、Port/Adapter 隔離、9 大命名規範、BDD 要求 | 開發者 / AI 代理 |
+| **OpenPDF** | [openpdf_architecture_design.md](doc/design/openpdf/openpdf_architecture_design.md) | 五大通用排版積木、雙軌浮水印協同架構、範本自治設計 | 架構師 / 開發者 |
+| **OpenPDF** | [custom_openpdf_template_guide.md](doc/design/openpdf/custom_openpdf_template_guide.md) | 新增業務單據範本之標準 6 步驟、積木速查手冊、Hook 覆寫 | 報表開發者 |
+| **OpenPDF** | [openpdf_anti_orphan_pagination_guide.md](doc/design/openpdf/openpdf_anti_orphan_pagination_guide.md) | 結尾複合區塊原子化 (`setKeepTogether`) + 錨點明細牽引換頁演算法 | 報表開發者 |
+| **OpenPDF** | [openpdf_saas_evolution_roadmap.md](doc/design/openpdf/openpdf_saas_evolution_roadmap.md) | 六大 SaaS 多租戶演進維度、雲端字型快取、DSL、5 階段藍圖 | 架構師 / Tech Lead |
+| **Eclipse BIRT** | [birt_pdf_module_operations_guide.md](doc/design/birt/birt_pdf_module_operations_guide.md) | Spring 單例 BIRT 引擎管理、`.rptdesign` 維護、六大故障排障 SOP | 維運 / 報表設計師 |
+| **PDFBox** | [pdf_parser_development_guide.md](doc/design/pdfbox/pdf_parser_development_guide.md) | 兩階段管線剖析（幾何文字抽取 → 正則狀態機）、千分位去噪容錯 | 後端開發者 |
+| **PDFBox** | [pdfbox_security_signature_design.md](doc/design/pdfbox/pdfbox_security_signature_design.md) | 256-bit AES、`PdfDocumentTemplate` 簽章 Hook、Policy 與 Customizer 體系 | 資安 / 架構師 |
+| **PDFBox** | [pdf_digital_signature_workflow_and_secret_guide.md](doc/design/pdfbox/pdf_digital_signature_workflow_and_secret_guide.md) | ByteRange 挖洞原理、PKCS#7/PAdES、keytool 產製與 AATL/HSM 管理 | 資安 / 開發者 |
+| **測試指南** | [pdf_digital_signature_test_scenarios.md](doc/test/pdf_digital_signature_test_scenarios.md) | TC-01 ~ TC-09 測試矩陣、Swagger/cURL 實操、Adobe 本機驗證 SOP | QA / 開發者 |
+| **維運手冊** | [doc/operations/birt_pdf_module_operations_guide.md](doc/operations/birt_pdf_module_operations_guide.md) | 生產環境部署、容器化中文字型安裝與系統維運檢核 | DevOps / SRE |
 
-src/test/java/com/example/demo/
-├── application/
-│   └── service/
-│       └── QuotationApplicationServiceTest.java     # 報價單 UseCase BDD 單元測試
-├── config/
-│   ├── OpenApiConfigTest.java                       # OpenAPI 全域配置 BDD 單元測試
-│   └── PdfFontPropertiesTest.java                   # PDF 字型配置屬性 BDD 單元與整合測試
-├── infrastructure/
-│   └── adapter/
-│       ├── OpenPdfQuotationAdapterTest.java         # OpenPDF 報價單適配器 BDD 整合測試
-│       ├── TextQuotationParserAdapterTest.java      # 報價單文字剖析適配器 BDD 單元測試
-│       ├── MockServiceAdapterTest.java              # MockService 適配器 BDD 單元測試
-│       ├── PdfBoxAdapterTest.java                   # PDFBox 適配器 BDD 單元測試
-│       ├── BirtReportAdapterTest.java               # BIRT 報表適配器 BDD 單元測試
-│       ├── OpenPdfWatermarkAdapterTest.java         # OpenPDF 浮水印適配器 BDD 整合測試
-│       ├── OpenPdfSecurityExecutorAdapterTest.java  # OpenPDF 128-bit 加解密與簽章適配器 BDD 測試
-│       └── PdfBoxSecurityExecutorAdapterTest.java   # PDFBox 256-bit AES、範本自定義簽章規範與鋼印印製 BDD 測試
-└── presentation/
-    └── controller/
-        ├── QuotationControllerTest.java             # 報價單 API 控制器 BDD 單元測試 (含單據範本簽章驗證)
-        └── GlobalExceptionHandlerTest.java          # 全域例外處理器 BDD 單元測試
+---
 
+## 系統架構與設計精要
+
+### 六角形架構總覽圖
+
+```mermaid
+flowchart LR
+    subgraph Presentation ["Presentation Layer (表現層)"]
+        Ctrl["QuotationController (REST API)"]
+        ExHandler["GlobalExceptionHandler (JSON 錯誤轉換)"]
+        ResAsm["QuotationResourceAssembler (防腐層 ACL)"]
+    end
+
+    subgraph Application ["Application Layer (應用層)"]
+        InPorts["Inbound Ports (7 UseCases)"]
+        AppSvc["QuotationApplicationService"]
+        OutPorts["Outbound Ports (8 Ports)"]
+    end
+
+    subgraph Infrastructure ["Infrastructure Layer (基礎設施層)"]
+        OpenPdfSys["OpenPDF 子系統 (通用積木 / 業務範本 / 浮水印)"]
+        BirtSys["Eclipse BIRT 子系統 (ReportEngine / .rptdesign)"]
+        PdfBoxSys["PDFBox 3.x 子系統 (安全簽章 / 文字剖析 / 圖片抽取)"]
+    end
+
+    subgraph Config ["Configuration Layer (配置層)"]
+        FontProps["PdfFontProperties (pdf.font.*)"]
+        OpenApi["OpenApiConfig (Swagger 3.0)"]
+    end
+
+    Ctrl --> ResAsm --> InPorts --> AppSvc --> OutPorts
+    OutPorts --> OpenPdfSys
+    OutPorts --> BirtSys
+    OutPorts --> PdfBoxSys
+    FontProps -.-> OpenPdfSys
+    FontProps -.-> PdfBoxSys
 ```
 
-### 分層職責說明
+### 五大核心設計亮點
 
-1. **領域層 (`domain/`)**
-   - 純 Java 實作，**嚴格禁止**引入 Spring、JPA、Hibernate、Lombok 等技術依賴，確保核心業務邏輯的技術無關性。
-2. **應用層 (`application/`)**
-   - 負責業務流程編排、Use Case 調度與資料傳遞。
-   - **Port 原則**：所有 `port/in/` 與 `port/out/` 介面的傳參及回傳型別，**嚴禁**使用技術類或環境相依物件（如 ORM Entity、HttpServletRequest、ByteArrayResource）。
-   - **純資料載體**：`shared/dto/` 與 `view/` 僅為資料傳遞，轉換邏輯由 `assembler/`（如 `*DtoAssembler`）獨立負責。
-3. **基礎設施層 (`infrastructure/`)**
-   - 包含資料庫存取 (`persistence/`)、訊息傳遞 (`messaging/`) 與適配器 (`adapter/`)。
-   - `adapter/` 作為所有外部介接的匯聚點，實作 Application 層的 Outbound Port（如 `PdfExtractorAdapter`、`BirtReportAdapter`、`TextQuotationParserAdapter`、`OpenQuotationPdfGeneratorAdapter`）。
-4. **表現層 (`presentation/`)**
-   - REST Controller 負責接收請求並轉換為 Command/Query。
-   - `resource/in/` 與 `resource/out/` 嚴格作為純資料載體，不寫 `toCommand` 或 `fromResult`；由 `assembler/`（如 `*ResourceAssembler`）擔任防腐層轉換。
-5. **配置層 (`config/`)**
-   - 集中管理全域技術配置（如 Spring Configuration、Security、Web 設定等），嚴禁將配置類散落於 Domain 或 Application 層中。
+#### 1. OpenPDF 通用排版積木與雙層防孤兒分頁
+- **積木下沉、範本自治**：`infrastructure/openpdf/core/` 嚴格保持業務中立，提供 `OpenPdfFontProvider`（單例字型快取）、`OpenPdfStylePalette`（調色盤 Token）、`OpenPdfCellFactory`（通用儲存格工廠）、`OpenPdfWatermarkStyle`（通用浮水印樣式與 Builder）與 `OpenPdfPageEventHelper`（頁首尾生命週期鈎子與雙階段總頁數填寫）。具體業務樣式與專屬頁碼完全內聚於 `template/impl/BomQuotationPdfTemplate`。
+- **雙層防孤兒機制**：結合「結尾複合區塊原子化 (`setKeepTogether(true)`)」與「錨點明細牽引換頁演算法」，確保任意資料量下最後一頁絕不出現孤立的條款或簽章框。
+- 詳見：[OpenPDF 整體架構設計](doc/design/openpdf/openpdf_architecture_design.md) · [防孤兒分頁技術指南](doc/design/openpdf/openpdf_anti_orphan_pagination_guide.md)。
 
----
+#### 2. 浮水印雙軌協同架構 (Dual-Track Watermark)
+- **軌道一（生成時單次印製）**：OpenPDF 產製報表時，直接於 `onEndPage` 事件一次繪製浮水印，零二次讀寫 I/O 開銷，並支援各範本覆寫 `getWatermarkStyle()` 客製專屬防偽雙線鋼印。
+- **軌道二（後製通用蓋印）**：針對 BIRT 產出之報表或使用者上傳的任意既有 PDF，經由 `PdfWatermarkExecutorPort` (`OpenPdfWatermarkExecutorAdapter`) 透過 `PdfStamper` 疊加 45° 半透明微軟正黑體浮水印。
 
-## 技術設計與架構文檔導覽
+#### 3. Apache PDFBox 3.x 安全防護與範本感知數位簽章體系
+- **軍規級加解密**：全面由 `@Primary` `PdfBoxSecurityExecutorAdapter` 驅動 256-bit AES 加密與 8 項 `AccessPermission` 權限控管；解密時驗證憑據並透過 `setAllSecurityToBeRemoved(true)` 無損清除限制，密碼錯誤則經 `GlobalExceptionHandler` 統一攔截回傳 400 JSON (`ErrorOccurredResource`)。
+- **範本感知簽章規範與平滑降級**：各單據範本（`PdfDocumentTemplate`）可覆寫 `getSignaturePolicy()`、`getVisualSignatureCustomizer()` 與預設理由/地點（如 `bom` 範本自動套用歐盟 `PAdESCompliantSignaturePolicy` 與硃砂紅雙線放行鋼印）；未指定範本或未覆寫時，自動平滑降級至系統預設 `DefaultPdfSignaturePolicy` 與 `DefaultPdfBoxVisualSignatureCustomizer`。
+- **增量簽署完整性**：嚴格採用 `doc.saveIncremental(...)` 與 RFC 5652 / PKCS#7 ByteRange 雜湊機制，保留原檔完整性與不可否認性。
+- 詳見：[PDFBox 安全與簽章設計文檔](doc/design/pdfbox/pdfbox_security_signature_design.md) · [數位簽章流程與憑證密鑰指南](doc/design/pdfbox/pdf_digital_signature_workflow_and_secret_guide.md)。
 
-本專案提供高度完整的架構分析、範本擴展實戰、數位簽章原理與測試手冊，詳情請參閱 [技術設計文檔導覽 (doc/design/README.md)](file:///d:/桌面/ModuleWorkSpace/pdf-module/doc/design/README.md) 與 [測試情境總覽 (doc/test/README.md)](file:///d:/桌面/ModuleWorkSpace/pdf-module/doc/test/README.md)。
+#### 4. 內嵌圖片二進位抽取與 ZIP 封裝
+- 透過純 Java 端口 `PdfImageExtractorPort` 與 `PdfBoxImageExtractorAdapter`，不污染 Spring / Web 技術物件，以原生 `byte[]`、`InputStream` 與 DTO (`PdfImageGottenResult`) 提供：
+  - **單圖即時抽取**：`extractFirstImage(...)` / `extractFirstImageAsBase64(...)`。
+  - **多頁批次抽取**：`extractAllImages(...)` 掃描全部頁面 `PDResources` XObject。
+  - **記憶體 ZIP 串流封裝**：`extractAllImagesAsZip(...)` / `extractAllImagesAsZipBase64(...)`，自動以標準檔名（如 `image_001_p1_name.png`）壓縮封裝，便於歸檔或前端下載。
 
-### 核心技術體系與專案文檔
-
-1. **【OpenPDF 體系】程式化像素級高精確排版**
-   - 🏛️ [OpenPDF 報表與文件範本生成整體架構設計](file:///d:/桌面/ModuleWorkSpace/pdf-module/doc/design/openpdf/openpdf_architecture_design.md)：說明 Clean Architecture 六角分層、五項通用排版積木 (`FontProvider`, `StylePalette`, `CellFactory`, `PageEventHelper`, `OpenPdfWatermarkStyle`)、**浮水印雙軌協同架構 (Dual-Track)** 與 **BOM 報價單專屬尊榮防偽雙線鋼印浮水印**。
-   - 🛠️ [自定義業務單據範本開發實戰指南 (6 步驟)](file:///d:/桌面/ModuleWorkSpace/pdf-module/doc/design/openpdf/custom_openpdf_template_guide.md)：提供開發全新單據（出貨單、採購單等）之標準 6-Step 流程、排版積木套用範例與範本專屬浮水印樣式 (`getWatermarkStyle()`) 覆寫。
-   - 📐 [動態資料量智慧防孤兒區塊排版技術指南](file:///d:/桌面/ModuleWorkSpace/pdf-module/doc/design/openpdf/openpdf_anti_orphan_pagination_guide.md)：解析雙層防孤兒排版機制（結尾複合區塊防拆原子化 + 錨點明細牽引換頁演算法），保證任意資料量絕不出現孤兒簽章頁。
-   - 🚀 [OpenPDF SaaS 多租戶架構演進與擴充規劃技術手冊](file:///d:/桌面/ModuleWorkSpace/pdf-module/doc/design/openpdf/openpdf_saas_evolution_roadmap.md)：詳述六大 SaaS 演進維度（多租戶品牌主題、雲端字型池與雙層快取、宣告式 JSON 排版 DSL、非同步 Worker 佇列、動態 DLP 浮水印與 Cloud KMS 憑證安全、使用量計量與訂閱配額）與 5 階段落地藍圖。
-
-2. **【Eclipse BIRT 體系】視覺化範本驅動報表引擎**
-   - 📊 [Eclipse BIRT 報表架構、範本維護與維運排障手冊](file:///d:/桌面/ModuleWorkSpace/pdf-module/doc/design/birt/birt_pdf_module_operations_guide.md)：說明 Spring 單例託管 BIRT 引擎生命週期、`.rptdesign` 報表參數與腳本資料集、容器化字體配置，以及六大常見故障排障 SOP。
-
-3. **【Apache PDFBox 體系】逆向文字抽取、256-bit 安全防護與數位簽章**
-   - 🔍 [PDF 結構化文字抽取與狀態機剖析開發指南](file:///d:/桌面/ModuleWorkSpace/pdf-module/doc/design/pdfbox/pdf_parser_development_guide.md)：說明兩階段管線化剖析架構（`PdfExtractorPort` 全文幾何抽取 $\rightarrow$ `QuotationParserPort` 正則狀態機剖析），包含千分位去噪與防禦性容錯。
-   - 🛡️ [PDFBox 3.x 256-bit 安全防護、數位簽章與範本自定義規範體系設計文檔](file:///d:/桌面/ModuleWorkSpace/pdf-module/doc/design/pdfbox/pdfbox_security_signature_design.md)：說明全面接納 PDFBox 核心引擎、單據範本感知與個別簽章定義 (`PdfDocumentTemplate` Hook)、平滑降級機制，以及自定義簽章規範體系與視覺印章繪製器。
-   - 🔐 [PDF 數位簽章完整流程與憑證密鑰管理實戰指南](file:///d:/桌面/ModuleWorkSpace/pdf-module/doc/design/pdfbox/pdf_digital_signature_workflow_and_secret_guide.md)：深入剖析密碼學 ByteRange 挖洞計算原理、CMS/PKCS#7 簽署核心、本機 keytool 自簽產製與企業級 AATL / HSM Secret 管理架構，並提供 Quotation 端到端實例。
-   - 🖼️ **PDFBox 圖片抽取與封裝體系 (`PdfImageExtractorPort` / `PdfBoxImageExtractorAdapter`)**：提供單圖抽取、多頁批次抽取、ZIP 串流壓縮封裝與 Base64 轉換能力，並完整覆蓋 BDD Gherkin 單元測試。
-
-4. **【測試情境與驗證指南】**
-   - 🧪 [PDF 數位簽章與安全防護完整測試情境指南 (doc/test/pdf_digital_signature_test_scenarios.md)](file:///d:/桌面/ModuleWorkSpace/pdf-module/doc/test/pdf_digital_signature_test_scenarios.md)：涵蓋 TC-01 ~ TC-09 測試矩陣、Swagger UI 互動式簽章、cURL 腳本自動化、異常邊界防禦與 Adobe Reader 本機信任清單匯入 SOP。
-
-5. **【維運與生產部署】**
-   - 🚀 [維運人員專屬操作手冊 (doc/operations/birt_pdf_module_operations_guide.md)](file:///d:/桌面/ModuleWorkSpace/pdf-module/doc/operations/birt_pdf_module_operations_guide.md)：提供生產環境佈署、中文字體安裝與系統維運之快速檢核指南。
-
----
-
-## 命名規範 (9 大類別)
-
-系統內各類別物件必須嚴格遵守以下命名規範：
-
-| 類別 | 命名規範 | 範例 |
-| :--- | :--- | :--- |
-| **1. Request** | `V + N + Resource` | `GetQuotationPdfResource`, `GenerateQuotationPdfResource` |
-| **2. Response** | `N + Ved + Resource` | `QuotationParsedResource`, `QuotationItemParsedResource`, `ErrorOccurredResource` |
-| **3. Event** | `N + Ved + Event` | `PdfGeneratedEvent`, `PdfProcessedEvent` |
-| **4. Command** | `V + N + Command` | `ParseQuotationPdfCommand`, `AddWatermarkCommand`, `EncryptPdfCommand`, `DecryptPdfCommand`, `SignPdfCommand` |
-| **5. Query** | `V + N + Query` | `GetQuotationQuery`, `GetPdfQuery` |
-| **6. Dto** | `N + Gotten/Searched + Result` | `QuotationGottenResult`, `QuotationItemGottenResult`, `PdfTextPositionGottenResult`, `PdfImageGottenResult` |
-| **7. Projection** | `N + Gotten/Searched + View` | `PdfGottenView`, `PdfSearchedView` |
-| **8. Port** | In: `... + UseCase`<br>Out: `... + Port` | In: `GenerateQuotationPdfUseCase`, `GenerateTemplateQuotationPdfUseCase`, `ParseQuotationPdfUseCase`, `AddWatermarkUseCase`, `EncryptPdfUseCase`, `DecryptPdfUseCase`, `SignPdfUseCase`<br>Out: `QuotationPdfGeneratorPort`, `ReportGeneratorPort`, `QuotationParserPort`, `PdfExtractorPort`, `PdfWatermarkExecutorPort`, `PdfSecurityExecutorPort`, `PdfImageExtractorPort`, `MockServicePort` |
-| **9. Adapter** | In: `... + ApplicationService`<br>Out: `... + Adapter` | In: `QuotationApplicationService`<br>Out: `OpenQuotationPdfGeneratorAdapter`, `BirtReportAdapter`, `TextQuotationParserAdapter`, `PdfExtractorAdapter`, `OpenPdfWatermarkExecutorAdapter`, `PdfBoxSecurityExecutorAdapter`, `OpenPdfSecurityExecutorAdapter`, `PdfBoxImageExtractorAdapter`, `MockServiceAdapter` |
-
----
-
-## Apache PDFBox 3.x 安全防護、數位簽章與圖片抽取體系
-
-本模組全面接納高度自定義的 **Apache PDFBox 3.x** 作為安全加解密、數位簽章與圖片二進位抽取之核心專屬引擎，並結合六角形架構輸出端口 `PdfSecurityExecutorPort` 與 `PdfImageExtractorPort`，提供可高度客製化的 **單據範本自定義簽章規範體系 (`PdfSignaturePolicy`)**、**視覺印章客製化介面 (`PdfVisualSignatureCustomizer`)** 與 **圖片二進位串流抽取封裝機制**：
-
-### 1. 核心安全引擎特色 (Apache PDFBox 3.x)
-- **256-bit AES 最高等級安全加密**：支援軍規級 AES-256 對稱加密演算法與細粒度 8 項操作權限控管（列印、文字複製、表單填寫、組裝等）。
-- **無損密碼解密與限制解除**：驗證正確擁有者密碼後，無損解除安全限制，還原為乾淨標準 PDF。
-- **不可否認性增量更新數位簽章 (`doc.saveIncremental`)**：嚴格遵循 RFC 5652 / PKCS#7 規範，以 ByteRange 挖洞機制保留原檔二進位雜湊完整性，於文件尾端追加簽章。
-
-### 2. 單據範本感知與個別簽章定義 (`PdfDocumentTemplate` Hook)
-- **具體單據範本專屬規範**：單據範本（如 `BomQuotationPdfTemplate`）可覆寫 `getSignaturePolicy()`、`getVisualSignatureCustomizer()`、`getDefaultSignatureReason()`、`getDefaultSignatureLocation()`，量身訂製該業務專屬的認證等級與視覺鋼印。
-  - **BOM 報價單範本 (`bom`)**：自動綁定歐盟 `PAdESCompliantSignaturePolicy` (ETSI.CAdES.detached / DocMDP=2)、預設理由「BOM 原物料報價核准簽署」、地點「台北營運總部」，並加蓋晨星智造硃砂紅/金銅雙重防偽鋼印。
-- **智慧平滑降級 (Fallback to Default Policy)**：呼叫端未指定單據範本（`template = null`）或指定之範本未覆寫規範時，系統自動無縫套用 `@Primary` 系統預設標準規範（`DefaultPdfSignaturePolicy` 與 `DefaultPdfBoxVisualSignatureCustomizer`），兼具高度業務擴展彈性與系統強健性。
-
-### 3. 字型路徑配置外部化 (DDD & Hexagonal Architecture)
-- 遵循架構規範：字型技術細節由配置層 `config/` 中的 `PdfFontProperties` 集中管理，外部化於 `application.properties`：
+#### 5. 字型路徑外部化與多層容錯載入
+- 所有字型路徑集中由配置層 `config/PdfFontProperties` 透過 `application.properties` 管理，並由基礎設施層（OpenPDF 與 PDFBox 簽章視覺客製器）依賴注入，實現 **Classpath → 開發本機路徑 → 作業系統系統字型** 三階容錯備援：
   ```properties
   pdf.font.path=fonts/MSJHL.TTC
   pdf.font.dev-fallback-path=src/main/resources/fonts/MSJHL.TTC
   pdf.font.system-fallback-path=C:/Windows/Fonts/msjh.ttc
   ```
-- 基礎設施層（`OpenPdfFontProvider`、`DefaultPdfBoxVisualSignatureCustomizer`、`BomQuotationVisualSignatureCustomizer`）透過依賴注入取得字型配置，並實現多層階層式容錯載入，嚴格保證領域層與應用層 100% 純淨無技術污染。
-
-### 4. PDF 圖片二進位抽取與 ZIP 封裝體系 (PdfImageExtractorPort & PdfBoxImageExtractorAdapter)
-本模組基於 Apache PDFBox 3.x 提供高相容性的 PDF 內嵌圖片抽取能力，支援多種抽取粒度與編碼格式，嚴格遵循六角形架構的純 Java 端口設計：
-- **六角形架構無框架污染**：輸出端口 `PdfImageExtractorPort` 嚴禁接發 Spring `InputStreamResource` 或 `MultipartFile` 等環境相依物件，傳參與回傳全數以純 Java 原生型別 (`byte[]`, `InputStream`) 與應用層 DTO `PdfImageGottenResult` 封裝。
-- **單一圖片即時抽取**：`extractFirstImage(...)` 遍歷 PDF 頁面資源 (`PDResources`) 之 `COSName` XObject，快速檢索第一張圖片二進位資料並解析其原始格式（PNG/JPEG 等）。
-- **多頁批次抽取與 ZIP 串流封裝**：`extractAllImagesAsZip(...)` 自動逐頁掃描全部內嵌圖片，並透過 `ZipOutputStream` 於記憶體中封裝為標準 ZIP 壓縮檔 (`image_001_p1_name.png`)，極適合批次文件附件歸檔與前導圖片預覽。
-- **Base64 編碼整合**：針對 Web / 前端非同步傳輸場景，提供 `extractFirstImageAsBase64(...)` 與 `extractAllImagesAsZipBase64(...)`，可直接作為 Data URI 或 JSON 欄位使用。
 
 ---
 
-## REST API 端點說明 (報價單生成、安全加解密、數位簽章與解析)
+## 專案結構與分層職責
 
-本模組提供程式化生成、範本驅動生成、結構化上傳解析、通用防偽浮水印蓋印，以及全面由 Apache PDFBox 3.x 驅動的企業級安全加解密與數位簽章能力：
+本模組嚴格遵守 [.agents/AGENTS.md](.agents/AGENTS.md) 定義的五層分層邊界：
 
-| HTTP 方法 | URL 路徑 | 請求參數 / 請求體 | 功能說明 | 底層引擎 | 回傳格式 | 關鍵回應標頭 |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **GET** | `/api/v1/quotations/openpdf` | `id` (可選)<br>`watermark` (可選)<br>`download` (可選，預設 `true`) | **程式化高精確排版**：使用 OpenPDF 產生雙層防孤兒排版之報價單 PDF，支援生成時單次印製專屬防偽雙線鋼印浮水印 | `OpenPDF 2.0.4` | `application/pdf` | `X-Pdf-Engine: OpenPDF`<br>`Content-Disposition: attachment; filename="{id}_openpdf.pdf"` |
-| **GET** | `/api/v1/quotations/template`<br>*(同義別名 `/birt`)* | `id` (可選)<br>`watermark` (可選)<br>`download` (可選，預設 `true`) | **視覺化範本驅動排版**：使用 Eclipse BIRT 報表設計範本 (`.rptdesign`) 渲染標準報價單 PDF，支援後製通用動態防偽浮水印 | `Eclipse BIRT 4.20.0` | `application/pdf` | `X-Pdf-Engine: BIRT (Template)`<br>`Content-Disposition: attachment; filename="{id}_template.pdf"` |
-| **POST** | `/api/v1/quotations/watermark` | `multipart/form-data`<br>`file`: PDF 檔案 (二進位)<br>`watermark`: 浮水印文字 (必填)<br>`download` (可選，預設 `true`) | **通用 PDF 防偽浮水印蓋印**：上傳任意 PDF 檔案，由 OpenPdfWatermarkExecutorAdapter 在每一頁中心疊加 45 度傾斜半透明防偽字樣 (微軟正黑體) | `OpenPDF 2.0.4` | `application/pdf` | `X-Pdf-Engine: OpenPDF (Watermark)`<br>`Content-Disposition: attachment; filename="{base}_watermarked.pdf"` |
-| **POST** | `/api/v1/quotations/encrypt` | `multipart/form-data`<br>`file`: PDF 檔案 (二進位)<br>`userPassword`: 開啟密碼 (可選)<br>`ownerPassword`: 管理密碼 (可選)<br>`allowPrinting`: 允許列印 (預設 `true`)<br>`allowCopy`: 允許複製 (預設 `true`)<br>`download` (可選，預設 `true`) | **PDF 安全加密與權限控管**：採用 PDFBox 256-bit AES 軍規級加密保護，精細控制檢視、列印與文字複製權限 | `Apache PDFBox 3.0.8` | `application/pdf` | `X-Pdf-Engine: PDFBox (Security)`<br>`Content-Disposition: attachment; filename="{base}_encrypted.pdf"` |
-| **POST** | `/api/v1/quotations/decrypt` | `multipart/form-data`<br>`file`: 加密 PDF 檔案 (二進位)<br>`password`: 解密密碼 (可選)<br>`download` (可選，預設 `true`) | **PDF 密碼驗證解密與限制解除**：上傳受密碼保護之 PDF 檔案，驗證密碼後解除密碼保護與操作權限限制，回傳乾淨之標準 PDF | `Apache PDFBox 3.0.8` | `application/pdf` | `X-Pdf-Engine: PDFBox (Security)`<br>`Content-Disposition: attachment; filename="{base}_decrypted.pdf"` |
-| **POST** | `/api/v1/quotations/sign` | `multipart/form-data`<br>`file`: PDF 檔案 (二進位)<br>`keystore`: PKCS#12 (.p12/.pfx) 金鑰庫<br>`password`: 金鑰庫密碼 (必填)<br>`alias`: 密鑰別名 (可選)<br>`reason`: 簽章理由 (可選，優先套用範本預設)<br>`location`: 簽章地點 (可選，優先套用範本預設)<br>`contact`: 聯絡資訊<br>`visual`: 是否印製視覺印章 (預設 `true`)<br>`page`: 簽章頁碼 (預設 `1`)<br>`template`: 指定套用範本 (如 `bom`，可選)<br>`download` (可選，預設 `true`) | **PKCS#7 / PAdES 數位簽章與防偽印章**：支援 PDFBox 增量數位簽章 (`doc.saveIncremental`)、單據範本感知專屬簽章規範與視覺印章，搭配繁體中文雙線防偽鋼印視覺外觀 | `Apache PDFBox 3.0.8` + `BouncyCastle 1.80` | `application/pdf` | `X-Pdf-Engine: PDFBox (Digital Signature)`<br>`Content-Disposition: attachment; filename="{base}_signed.pdf"` |
-| **POST** | `/api/v1/quotations/parse` | `multipart/form-data`<br>`file`: PDF 檔案 (二進位) | **PDF 結構化逆向解析**：上傳 PDF，抽取純文字並透過正則狀態機剖析為結構化報價單 DTO | `Apache PDFBox 3.0.8` | `application/json` | `Content-Type: application/json`<br>(回傳 `QuotationParsedResource`) |
+| 分層套件 | 架構定位 | 核心職責與紅線規範 |
+| :--- | :--- | :--- |
+| **`domain/`** | 領域層 (Domain Layer) | 純 Java 實作，**嚴禁**依賴 Spring、JPA、Hibernate、Jackson 或 Lombok；領域規則與不變條件內聚於 Aggregate。 |
+| **`application/`** | 應用層 (Application Layer) | 流程編排與 UseCase 調度。`port/in/` (`*UseCase`) 與 `port/out/` (`*Port`) **嚴禁**接發技術類物件；`shared/dto/` 與 `shared/view/` 為純資料載體，轉換交由 `assembler/`。 |
+| **`infrastructure/`** | 基礎設施層 (Outbound Adapters) | 收納 OpenPDF / BIRT / PDFBox 子系統、`persistence/` 與 `messaging/`；統一由 `adapter/` (`*Adapter`) 實作應用層 Outbound Port。 |
+| **`presentation/`** | 表現層 (Inbound Adapters) | REST Controller 與全域例外處理 (`GlobalExceptionHandler`)；`resource/in/` 與 `resource/out/` 為純資料載體，由 `assembler/` 負責防腐層轉換。 |
+| **`config/`** | 配置層 (The Dirtiest Layer) | 集中管理 Spring `@Configuration`、`@ConfigurationProperties` (`PdfFontProperties`) 與 OpenAPI (`OpenApiConfig`)，嚴禁散落於業務分層。 |
 
-> 📌 **回應標頭與下載機制說明**：
-> - `X-Pdf-Engine`：清楚標示底層渲染引擎（`PDFBox (Security)`、`PDFBox (Digital Signature)`、`OpenPDF`、`OpenPDF (Watermark)`、`BIRT (Template)`）。
-> - `Content-Disposition: attachment; filename="..."`：預設以附件方式回傳，Swagger UI 會自動呈現「Download file」按鈕以供下載檢視。若傳入 `download=false` 則以 `inline` 模式回傳，可在瀏覽器分頁直接預覽。
-> - **防腐層 (ACL) 設計原則**：表現層接收 Spring `MultipartFile` 後，一律透過 `QuotationResourceAssembler` 封裝為技術無關的純資料 Command 物件（如 `AddWatermarkCommand`, `EncryptPdfCommand`, `DecryptPdfCommand`, `SignPdfCommand`），絕不將框架物件傳入 Application Port。
+<details>
+<summary>📂 點擊展開完整專案目錄結構樹 (src / doc / resources / test)</summary>
 
+```text
+src/main/java/com/example/demo/
+├── PdfModuleApplication.java
+│
+├── domain/                                          # 領域層 (純 Java，零框架依賴)
+│   └── package-info.java
+│
+├── application/                                     # 應用層 (UseCase 編排與 Port 契約)
+│   ├── port/
+│   │   ├── in/                                      # Inbound Ports (*UseCase)
+│   │   │   ├── GenerateQuotationPdfUseCase.java     # 報價單 PDF 產出 (OpenPDF 程式化)
+│   │   │   ├── GenerateTemplateQuotationPdfUseCase.java # 報價單 PDF 產出 (BIRT 範本驅動)
+│   │   │   ├── ParseQuotationPdfUseCase.java        # 報價單 PDF 逆向解析 (PDFBox)
+│   │   │   ├── AddWatermarkUseCase.java             # 通用 PDF 浮水印蓋印
+│   │   │   ├── EncryptPdfUseCase.java               # PDF 256-bit AES 加密與權限控管
+│   │   │   ├── DecryptPdfUseCase.java               # 受保護 PDF 密碼解密
+│   │   │   └── SignPdfUseCase.java                  # PDF PKCS#7 / PAdES 數位簽章
+│   │   └── out/                                     # Outbound Ports (*Port)
+│   │       ├── QuotationPdfGeneratorPort.java       # 報價單 PDF 產出端口 (支援單次浮水印)
+│   │       ├── ReportGeneratorPort.java             # 範本報表引擎產出端口
+│   │       ├── PdfExtractorPort.java                # PDF 文字與幾何抽取端口
+│   │       ├── QuotationParserPort.java             # 報價單文字語法剖析端口
+│   │       ├── PdfWatermarkExecutorPort.java        # 通用 PDF 後製浮水印蓋印端口
+│   │       ├── PdfSecurityExecutorPort.java         # PDF 加解密與數位簽章端口
+│   │       ├── PdfImageExtractorPort.java           # PDF 內嵌圖片抽取與 ZIP 封裝端口
+│   │       └── MockServicePort.java                 # 模擬報價單資料提供端口
+│   ├── service/
+│   │   └── QuotationApplicationService.java         # 應用服務 (實作所有 Inbound UseCases)
+│   ├── assembler/
+│   │   └── QuotationReportAssembler.java            # BIRT 報表參數與腳本資料集組裝器
+│   └── shared/                                      # 共用命令、查詢、DTO、投影與安全枚舉
+│       ├── command/
+│       │   ├── ParseQuotationPdfCommand.java
+│       │   ├── AddWatermarkCommand.java
+│       │   ├── EncryptPdfCommand.java
+│       │   ├── DecryptPdfCommand.java
+│       │   └── SignPdfCommand.java
+│       ├── query/
+│       │   └── GetQuotationQuery.java
+│       ├── dto/
+│       │   ├── QuotationGottenResult.java
+│       │   ├── QuotationItemGottenResult.java
+│       │   ├── PdfTextPositionGottenResult.java
+│       │   ├── PdfColumnRect.java
+│       │   └── PdfImageGottenResult.java
+│       ├── security/
+│       │   ├── PdfCertificationLevel.java           # DocMDP 認證等級 (0~3)
+│       │   └── PdfSignatureSubFilter.java           # PKCS#7 / PAdES 子過濾器枚舉
+│       └── view/
+│           └── package-info.java
+│
+├── infrastructure/                                  # 基礎設施層 (Outbound Adapters 與引擎子系統)
+│   ├── openpdf/                                     # 【OpenPDF 子系統】
+│   │   ├── core/                                    # 業務中立之通用排版積木
+│   │   │   ├── OpenPdfFontProvider.java             # 字型單例快取與三階容錯載入
+│   │   │   ├── OpenPdfStylePalette.java             # 色彩與幾何常數 Token
+│   │   │   ├── OpenPdfCellFactory.java              # 儲存格、鍵值對與分隔線工廠
+│   │   │   ├── OpenPdfWatermarkStyle.java           # 通用浮水印樣式與 Builder
+│   │   │   └── OpenPdfPageEventHelper.java          # 頁首尾鈎子、雙階段頁碼與空間度量基底
+│   │   └── template/
+│   │       ├── PdfDocumentTemplate.java             # 業務範本抽象契約 (浮水印 / 簽章 Hook)
+│   │       └── impl/
+│   │           └── BomQuotationPdfTemplate.java     # BOM 報價單實作 (雙層防孤兒、專屬頁碼與鋼印)
+│   ├── pdfbox/                                      # 【Apache PDFBox 3.x 安全簽章子系統】
+│   │   └── security/
+│   │       ├── BouncyCastlePdfBoxSignatureInterface.java # 增量 PKCS#7 / CMS 簽名核心
+│   │       ├── policy/
+│   │       │   ├── PdfSignaturePolicy.java          # 簽章規範抽象契約
+│   │       │   └── impl/
+│   │       │       ├── DefaultPdfSignaturePolicy.java        # @Primary 企業標準簽章規範
+│   │       │       ├── PAdESCompliantSignaturePolicy.java    # 歐盟 PAdES / CAdES 規範 (DocMDP=2)
+│   │       │       └── StrictArchivalSignaturePolicy.java    # 法務封存規範 (DocMDP=1)
+│   │       └── customizer/
+│   │           ├── PdfVisualSignatureCustomizer.java         # 視覺印章繪製契約
+│   │           └── impl/
+│   │               ├── DefaultPdfBoxVisualSignatureCustomizer.java # @Primary 雙線防偽鋼印
+│   │               └── BomQuotationVisualSignatureCustomizer.java  # BOM 硃砂紅放行鋼印
+│   ├── adapter/                                     # 基礎設施匯聚出口 (實作 Outbound Port)
+│   │   ├── OpenQuotationPdfGeneratorAdapter.java    # OpenPDF 報價單生成適配器
+│   │   ├── BirtReportAdapter.java                   # Eclipse BIRT 報表渲染適配器
+│   │   ├── OpenPdfWatermarkExecutorAdapter.java     # OpenPDF 後製浮水印適配器
+│   │   ├── PdfBoxSecurityExecutorAdapter.java       # @Primary PDFBox 安全加解密與數位簽章適配器
+│   │   ├── OpenPdfSecurityExecutorAdapter.java      # OpenPDF 128-bit 安全備援適配器
+│   │   ├── PdfExtractorAdapter.java                 # PDFBox 文字抽取適配器
+│   │   ├── TextQuotationParserAdapter.java          # 正則狀態機報價單剖析適配器
+│   │   ├── PdfBoxImageExtractorAdapter.java         # PDFBox 圖片抽取與 ZIP 封裝適配器
+│   │   └── MockServiceAdapter.java                  # 模擬資料提供適配器
+│   ├── persistence/                                 # ORM 持久化層 (entity / repository)
+│   └── messaging/                                   # 訊息佇列介接層
+│
+├── presentation/                                    # 表現層 (REST API 與防腐轉換)
+│   ├── controller/
+│   │   └── QuotationController.java                 # 報價單生成、浮水印、加解密、簽章與解析端點
+│   ├── exception/
+│   │   └── GlobalExceptionHandler.java              # 全域例外攔截 (含密碼錯誤 400 JSON 轉換)
+│   ├── assembler/
+│   │   └── QuotationResourceAssembler.java          # Resource <-> Command / Query / DTO 防腐組裝器
+│   └── resource/
+│       ├── in/                                      # Request Resources (V + N + Resource)
+│       │   ├── GetQuotationPdfResource.java
+│       │   ├── GenerateQuotationPdfResource.java
+│       │   └── QuotationItemResource.java
+│       └── out/                                     # Response Resources (N + Ved + Resource)
+│           ├── QuotationParsedResource.java
+│           ├── QuotationItemParsedResource.java
+│           └── ErrorOccurredResource.java
+│
+└── config/                                          # 配置層 (全域技術設定集中管理)
+    ├── OpenApiConfig.java                           # OpenAPI 3.0 / Swagger UI 元資料配置
+    └── PdfFontProperties.java                       # pdf.font.* 字型外部化配置屬性
 
-### OpenAPI 3.0 與 Swagger UI 互動式文件
+src/main/resources/
+├── application.properties                           # 應用程式編碼、OpenAPI 與 pdf.font.* 配置
+├── fontsConfig.xml                                  # BIRT 報表字型路徑配置
+├── fonts/
+│   ├── MSJHL.TTC                                    # 微軟正黑體 Light (中文字型主體)
+│   └── kaiu_eudc.ttf                                # 標楷體 EUDC 造字檔
+├── templates/
+│   └── bom_quotation_template.rptdesign             # Eclipse BIRT 報價單範本
+└── example/
+    └── bom_quotation_template.pdf                   # BOM 報價單 PDF 輸出範例
 
-本專案引入 `springdoc-openapi-starter-webmvc-ui` (2.8.5)，啟動本機應用程式後即可存取互動式 API 文檔：
-
-- **Swagger UI 視覺化介面**：`http://localhost:8080/swagger-ui.html`
-- **OpenAPI 3.0 JSON 規格**：`http://localhost:8080/v3/api-docs`
-
-#### 控制器與資料載體標註規範
-- **`@Tag`**：標註於 Controller，分類與描述 API 領域功能模組。
-- **`@Operation`**：標註於端點方法，詳細說明端點摘要、業務調度與處理流程。
-- **`@Parameter`**：標註於請求參數，提供參數意義、校驗約束與示範數值。
-- **`@ApiResponses` / `@ApiResponse`**：明確定義 HTTP 200 (PDF 二進位串流)、HTTP 400 (參數檢核失敗) 與 HTTP 500 (伺服器錯誤) 之 Schema。
-- **`@Schema`**：標註於 Request/Response Resource 物件與欄位，提供完整的資料結構元數據與範例資料。
-
----
-
-## 開發與測試規範
-
-1. **清晰的 Javadoc 註解**：
-   - 所有介面、類別、實體、DTO、Port 與 Adapter 皆需撰寫清晰 Javadoc，載明架構角色、職責、參數與例外情境。
-2. **UseCase 測試強制要求**：
-   - 每個 UseCase 均須具備對應的單元或整合測試，測試正常流程、邊界條件與異常分支。
-3. **BDD 與 Gherkin 語法**：
-   - 每個測試方法上方必須使用 Gherkin 結構撰寫 Javadoc 說明情境：
-     ```java
-     /**
-      * Feature: PDF 產出功能
-      * Scenario: 成功依照範本生成 PDF 檔案
-      * Given: 提供正確的範本路徑與填入參數
-      * When: 執行 GeneratePdfUseCase.execute(command)
-      * Then: 成功產生對應的位元組陣列並回傳 PdfGottenResult
-      */
-     ```
-4. **乾淨的 Import 規範**：
-   - 程式碼中採用明確的單一 Class Import，避免使用行內全路徑類別名稱 (Fully Qualified Class Names)。
-
----
-
-## 建置與測試指令
-
-使用專案內建的 Maven Wrapper 執行建置與測試：
-
-```bash
-# 執行編譯與測試
-./mvnw.cmd test
-
-# 打包專案
-./mvnw.cmd clean package
-
-# 本地啟動 Spring Boot 應用程式
-./mvnw.cmd spring-boot:run
+src/test/java/com/example/demo/
+├── PdfModuleApplicationTests.java                   # Spring Boot 上下文載入驗證
+├── application/service/QuotationApplicationServiceTest.java
+├── config/
+│   ├── OpenApiConfigTest.java
+│   └── PdfFontPropertiesTest.java
+├── infrastructure/
+│   ├── openpdf/core/OpenPdfFontProviderTest.java
+│   └── adapter/
+│       ├── OpenPdfQuotationAdapterTest.java
+│       ├── BirtReportAdapterTest.java
+│       ├── OpenPdfWatermarkAdapterTest.java
+│       ├── OpenPdfSecurityExecutorAdapterTest.java
+│       ├── PdfBoxSecurityExecutorAdapterTest.java
+│       ├── PdfBoxAdapterTest.java
+│       ├── PdfBoxImageExtractorAdapterTest.java
+│       ├── TextQuotationParserAdapterTest.java
+│       └── MockServiceAdapterTest.java
+├── presentation/controller/
+│   ├── QuotationControllerTest.java
+│   └── GlobalExceptionHandlerTest.java
+└── util/SampleBomPdfGenerator.java                  # 測試樣本 PDF 產生工具
 ```
+
+</details>
+
+---
+
+## REST API 端點與 Swagger UI
+
+所有端點統一掛載於 `/api/v1/quotations`：
+
+| HTTP | URL 路徑 | 主要參數 | 功能說明 | 底層引擎 | 回傳格式 (成功 / 錯誤) | 關鍵標頭 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **GET** | `/api/v1/quotations/openpdf` | `id`, `watermark`, `download` (預設 `true`) | 程式化生成防孤兒排版 BOM 報價單，支援生成時單次印製專屬鋼印浮水印 | `OpenPDF 2.0.4` | `application/pdf` / `application/json` | `X-Pdf-Engine: OpenPDF` |
+| **GET** | `/api/v1/quotations/template`<br>*(別名 `/birt`)* | `id`, `watermark`, `download` (預設 `true`) | 以 `.rptdesign` 渲染報價單，支援後製通用浮水印 | `Eclipse BIRT 4.20.0` | `application/pdf` / `application/json` | `X-Pdf-Engine: BIRT (Template)` |
+| **POST** | `/api/v1/quotations/watermark` | `file` (必填), `watermark` (必填), `download` | 上傳任意 PDF，每頁置中加蓋 45° 半透明微軟正黑體浮水印 | `OpenPDF 2.0.4` | `application/pdf` / `application/json` | `X-Pdf-Engine: OpenPDF (Watermark)` |
+| **POST** | `/api/v1/quotations/encrypt` | `file` (必填), `userPassword`, `ownerPassword`, `allowPrinting`, `allowCopy`, `download` | 256-bit AES 軍規級加密與檢視/列印/複製權限控管 | `Apache PDFBox 3.0.8` | `application/pdf` / `application/json` | `X-Pdf-Engine: PDFBox (Security)` |
+| **POST** | `/api/v1/quotations/decrypt` | `file` (必填), `password`, `download` | 驗證密碼並無損解除加密與操作限制（密碼錯誤回傳 400 JSON） | `Apache PDFBox 3.0.8` | `application/pdf` / `application/json` | `X-Pdf-Engine: PDFBox (Security)` |
+| **POST** | `/api/v1/quotations/sign` | `file` (必填), `keystore` (`.p12`/`.pfx`), `password` (必填), `template` (如 `bom`), `alias`, `reason`, `location`, `contact`, `visual`, `page`, `download` | PKCS#7 / PAdES 增量數位簽章與雙線防偽視覺鋼印（支援範本感知與平滑降級） | `PDFBox 3.0.8` + `BouncyCastle 1.80` | `application/pdf` / `application/json` | `X-Pdf-Engine: PDFBox (Digital Signature)` |
+| **POST** | `/api/v1/quotations/parse` | `file` (必填) | 逆向抽取 PDF 文字並以正則狀態機解析為結構化報價單 JSON | `Apache PDFBox 3.0.8` | `application/json` | `QuotationParsedResource` |
+
+> **設計要點**：
+> - **下載與預覽切換**：`download=true` 回傳 `Content-Disposition: attachment`（Swagger UI 自動顯示 Download 按鈕）；`download=false` 回傳 `inline` 供瀏覽器直接預覽。
+> - **統一錯誤回應**：所有檢核失敗、空檔案與密碼錯誤（`InvalidPasswordException` / `BadPasswordException`）均由 `GlobalExceptionHandler` 攔截，強制以 `application/json` 回傳標準 `ErrorOccurredResource`。
+> - **互動式 API 文件**：啟動服務後即可開啟 Swagger UI（`http://localhost:8080/swagger-ui.html`）或檢視 OpenAPI 3.0 JSON（`http://localhost:8080/v3/api-docs`）。
+
+---
+
+## 核心技術堆疊
+
+| 類別 | 技術與版本 | 用途說明 |
+| :--- | :--- | :--- |
+| **語言與框架** | Java 22 · Spring Boot 4.1.1 | WebMVC、Bean Validation、依賴注入與外部化配置 |
+| **程式化 PDF 引擎** | [OpenPDF 2.0.4](https://github.com/LibrePDF/OpenPDF) | 像素級商務單據排版、雙軌浮水印蓋印、128-bit 備援安全適配 |
+| **範本報表引擎** | [Eclipse BIRT Runtime 4.20.0](https://eclipse.dev/birt/) | `.rptdesign` 視覺化報表範本渲染 |
+| **解析與安全引擎** | [Apache PDFBox 3.0.8](https://pdfbox.apache.org/) | 文字逆向抽取、內嵌圖片抽取、256-bit AES 加解密、增量數位簽章 |
+| **密碼學引擎** | [BouncyCastle 1.80](https://www.bouncycastle.org/) | PKCS#12 金鑰庫解析、X.509 憑證鏈與 CMS/PKCS#7 簽章演算法 |
+| **API 文件與驗證** | SpringDoc OpenAPI 2.8.5 · Jakarta Validation | Swagger UI 3.0 互動式規格與宣告式參數檢核 |
+| **持久化與測試** | Spring Data JPA · H2 · JUnit 5 · Mockito | 記憶體資料庫支援與全分層 BDD 單元/整合測試 |
+
+---
+
+## 命名規範與開發準則
+
+系統內所有物件必須嚴格遵守 [.agents/AGENTS.md](.agents/AGENTS.md) 規範之 9 大類別命名規則：
+
+| 類別 | 命名規則 | 本模組實際範例 |
+| :--- | :--- | :--- |
+| **1. Request** | `V + N + Resource` | `GetQuotationPdfResource`, `GenerateQuotationPdfResource` |
+| **2. Response** | `N + Ved + Resource` | `QuotationParsedResource`, `QuotationItemParsedResource`, `ErrorOccurredResource` |
+| **3. Event** | `N + Ved + Event` | `PdfGeneratedEvent`, `PdfProcessedEvent` |
+| **4. Command** | `V + N + Command` | `ParseQuotationPdfCommand`, `AddWatermarkCommand`, `EncryptPdfCommand`, `DecryptPdfCommand`, `SignPdfCommand` |
+| **5. Query** | `V + N + Query` | `GetQuotationQuery` |
+| **6. DTO** | `N + Gotten/Searched + Result` | `QuotationGottenResult`, `QuotationItemGottenResult`, `PdfTextPositionGottenResult`, `PdfImageGottenResult` |
+| **7. Projection** | `N + Gotten/Searched + View` | `PdfGottenView`, `PdfSearchedView` |
+| **8. Port** | In: `...UseCase` / Out: `...Port` | In: `GenerateQuotationPdfUseCase`, `SignPdfUseCase` 等<br>Out: `QuotationPdfGeneratorPort`, `PdfSecurityExecutorPort`, `PdfImageExtractorPort` 等 |
+| **9. Adapter** | In: `...ApplicationService` / Out: `...Adapter` | In: `QuotationApplicationService`<br>Out: `OpenQuotationPdfGeneratorAdapter`, `PdfBoxSecurityExecutorAdapter`, `PdfBoxImageExtractorAdapter` 等 |
+
+**開發與測試強制要求**：
+1. **完整 Javadoc**：所有介面、類別、DTO、Port、Adapter 與關鍵業務方法須載明架構角色、參數與例外語意。
+2. **UseCase 必測**：每個 UseCase 與適配器須涵蓋正常流程、邊界條件與異常分支測試。
+3. **BDD Gherkin 註解**：所有測試方法上方須以 `Feature / Scenario / Given / When / Then` 描述驗證情境。
+4. **乾淨 Import**：禁止行內撰寫全路徑類別名稱 (Fully Qualified Class Names)。
+
+---
+
+## 快速開始與建置指令
+
+使用專案內建的 Maven Wrapper 即可編譯、驗證所有測試與啟動服務：
+
+```powershell
+# 1. 執行全模組編譯與單元/整合測試
+.\mvnw.cmd test
+
+# 2. 打包專案
+.\mvnw.cmd clean package
+
+# 3. 本地啟動 Spring Boot 服務 (啟動後存取 http://localhost:8080/swagger-ui.html)
+.\mvnw.cmd spring-boot:run
+```
+
+> 更多端到端測試案例（含憑證產製、cURL 範例與 Adobe Reader 簽章驗證）請參閱 [PDF 數位簽章與安全防護測試情境指南](doc/test/pdf_digital_signature_test_scenarios.md)。

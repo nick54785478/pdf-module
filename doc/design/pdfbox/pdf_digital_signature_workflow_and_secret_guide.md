@@ -1,6 +1,6 @@
 # PDF 數位簽章完整流程與憑證密鑰管理實戰指南 (PDF Digital Signature Workflow & Secret Management Guide)
 
-> 🔗 回到 [技術設計文檔導覽 (doc/design/README.md)](file:///d:/桌面/ModuleWorkSpace/pdf-module/doc/design/README.md) 或 [PDFBox 安全防護與自定義規範設計 (pdfbox_security_signature_design.md)](file:///d:/桌面/ModuleWorkSpace/pdf-module/doc/design/pdfbox/pdfbox_security_signature_design.md)
+> 🔗 回到 [技術設計文檔導覽 (doc/design/README.md)](../README.md) 或 [PDFBox 安全防護與自定義規範設計 (pdfbox_security_signature_design.md)](pdfbox_security_signature_design.md)
 
 ---
 
@@ -112,7 +112,7 @@ sequenceDiagram
    - PDF 簽章面臨的最大挑戰是：「簽名本身必須放在 PDF 檔案內，但若對整份檔案計算 Hash，將簽名放進去後 Hash 就會改變」。
    - **解決方案**：PDFBox 透過 `ByteRange` 陣列定義出除了 `/Contents` 以外的所有位元組區段（`[0, A, B, C]`），並僅對這兩個區段進行 SHA-256 雜湊摘要計算。
 5. **BouncyCastle CMS/PKCS#7 簽名運算**：
-   - 由 [BouncyCastlePdfBoxSignatureInterface.java](file:///d:/桌面/ModuleWorkSpace/pdf-module/src/main/java/com/example/demo/infrastructure/pdfbox/security/BouncyCastlePdfBoxSignatureInterface.java) 的 `sign(InputStream content)` 處理串流。
+   - 由 [BouncyCastlePdfBoxSignatureInterface.java](../../../src/main/java/com/example/demo/infrastructure/pdfbox/security/BouncyCastlePdfBoxSignatureInterface.java) 的 `sign(InputStream content)` 處理串流。
    - 使用簽署者的私鑰（`PrivateKey`）對上述 ByteRange 雜湊進行非對稱加密。
    - 將加密簽名、演算法識別碼、以及簽署者的公鑰憑證鏈打包成符合 RFC 5652 的 CMS (`CMSSignedData`) 結構，寫入 PDF 預留的 `/Contents` 中。
 6. **增量更新 (Incremental Save)**：
@@ -145,19 +145,20 @@ sequenceDiagram
 
 ```bash
 keytool -genkeypair \
-  -alias pdfbox-signer \
+  -alias "${KEY_ALIAS:-pdfbox-signer}" \
   -keyalg RSA \
   -keysize 2048 \
   -validity 365 \
-  -keystore enterprise_signer.p12 \
+  -keystore "${KEYSTORE_FILE:-enterprise_signer.p12}" \
   -storetype PKCS12 \
-  -storepass SecretPassword123 \
+  -storepass "${KEYSTORE_PASS:-<KEYSTORE_PASSWORD>}" \
   -dname "CN=晨星智造系統核准章, OU=研發處, O=MorningStar Corp, C=TW"
 ```
 
 > 💡 **Windows PowerShell 提示**：若終端機提示 `無法辨識 'keytool' 詞彙`，代表環境變數尚未將 JDK `bin` 目錄加入 `PATH`。您可以直接引用 `JAVA_HOME` 執行：
 > ```powershell
-> & "$env:JAVA_HOME\bin\keytool.exe" -genkeypair -alias pdfbox-signer -keyalg RSA -keysize 2048 -validity 365 -keystore enterprise_signer.p12 -storetype PKCS12 -storepass SecretPassword123 -dname "CN=晨星智造系統核准章, OU=研發處, O=MorningStar Corp, C=TW"
+> $KEYSTORE_PASS = "<KEYSTORE_PASSWORD>"
+> & "$env:JAVA_HOME\bin\keytool.exe" -genkeypair -alias pdfbox-signer -keyalg RSA -keysize 2048 -validity 365 -keystore enterprise_signer.p12 -storetype PKCS12 -storepass $KEYSTORE_PASS -dname "CN=晨星智造系統核准章, OU=研發處, O=MorningStar Corp, C=TW"
 > ```
 
 產出結果：
@@ -183,12 +184,12 @@ openssl pkcs12 -export \
   -inkey private.key \
   -in certificate.crt \
   -name "pdfbox-signer" \
-  -passout pass:SecretPassword123
+  -passout pass:<KEYSTORE_PASSWORD>
 ```
 
 ### 4.3 於 Java 單元測試中透過記憶體動態產製（零檔案依賴）
 
-參考本專案測試案例 [PdfBoxSecurityExecutorAdapterTest.java](file:///d:/桌面/ModuleWorkSpace/pdf-module/src/test/java/com/example/demo/infrastructure/adapter/PdfBoxSecurityExecutorAdapterTest.java#L70-L101)：
+參考本專案測試案例 [PdfBoxSecurityExecutorAdapterTest.java](../../../src/test/java/com/example/demo/infrastructure/adapter/PdfBoxSecurityExecutorAdapterTest.java)：
 
 ```java
 KeyPairGenerator kpg = KeyPairGenerator.getInstance("RSA");
@@ -313,8 +314,8 @@ graph TD
 ### Q3: 視覺印章中的中文字型呈現亂碼或缺字問號？
 - **原因**：PDFBox 預設 Helvetica 等標準字型（Standard 14 Fonts）不支援中文 Unicode 字元。
 - **解法**：
-  - 本專案已在 `config/` 套件中建立 [PdfFontProperties.java](file:///d:/桌面/ModuleWorkSpace/pdf-module/src/main/java/com/example/demo/config/PdfFontProperties.java)，並於 [application.properties](file:///d:/桌面/ModuleWorkSpace/pdf-module/src/main/resources/application.properties) 中配置 `pdf.font.path=fonts/MSJHL.TTC`。
-  - [DefaultPdfBoxVisualSignatureCustomizer](file:///d:/桌面/ModuleWorkSpace/pdf-module/src/main/java/com/example/demo/infrastructure/pdfbox/security/customizer/DefaultPdfBoxVisualSignatureCustomizer.java) 與 [BomQuotationVisualSignatureCustomizer](file:///d:/桌面/ModuleWorkSpace/pdf-module/src/main/java/com/example/demo/infrastructure/pdfbox/security/customizer/BomQuotationVisualSignatureCustomizer.java) 皆具備微軟正黑體 TrueType 字型載入與多層階層式備援機制。
+  - 本專案已在 `config/` 套件中建立 [PdfFontProperties.java](../../../src/main/java/com/example/demo/config/PdfFontProperties.java)，並於 [application.properties](../../../src/main/resources/application.properties) 中配置 `pdf.font.path=fonts/MSJHL.TTC`。
+  - [DefaultPdfBoxVisualSignatureCustomizer](../../../src/main/java/com/example/demo/infrastructure/pdfbox/security/customizer/impl/DefaultPdfBoxVisualSignatureCustomizer.java) 與 [BomQuotationVisualSignatureCustomizer](../../../src/main/java/com/example/demo/infrastructure/pdfbox/security/customizer/impl/BomQuotationVisualSignatureCustomizer.java) 皆具備微軟正黑體 TrueType 字型載入與多層階層式備援機制。
 
 ---
 
@@ -334,12 +335,12 @@ graph TD
 客戶端或前端透過 `multipart/form-data` 呼叫簽章端點，並傳入 `template=bom` 指定套用 BOM 範本規範：
 
 ```bash
-curl -X POST "http://localhost:8080/api/v1/quotations/sign" \
+curl -X POST "${BASE_URL:-http://localhost:8080}/api/v1/quotations/sign" \
   -H "accept: application/pdf" \
   -H "Content-Type: multipart/form-data" \
   -F "file=@bom_quotation.pdf;type=application/pdf" \
-  -F "keystore=@manager_signer.p12;type=application/x-pkcs12" \
-  -F "password=SecretPassword123" \
+  -F "keystore=@${KEYSTORE_FILE:-enterprise_signer.p12};type=application/x-pkcs12" \
+  -F "password=${KEYSTORE_PASS:-<KEYSTORE_PASSWORD>}" \
   -F "template=bom" \
   -F "reason=BOM 原物料報價核准簽署" \
   -F "location=台北營運總部" \
@@ -361,11 +362,12 @@ X-Pdf-Engine: PDFBox (Digital Signature)
 
 ### 7.3 六角形架構全流程原始碼貫穿
 
-#### (1) 表現層 (Presentation Layer) - [QuotationController.java](file:///d:/桌面/ModuleWorkSpace/pdf-module/src/main/java/com/example/demo/presentation/controller/QuotationController.java#L671-L734)
+#### (1) 表現層 (Presentation Layer) - [QuotationController.java](../../../src/main/java/com/example/demo/presentation/controller/QuotationController.java)
 接收 HTTP Multipart 請求，由防腐層 Assembler 轉換為純 Java 命令後呼叫應用層 UseCase：
 
 ```java
-@PostMapping(value = "/sign", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = MediaType.APPLICATION_PDF_VALUE)
+@PostMapping(value = "/sign", consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
+             produces = {MediaType.APPLICATION_PDF_VALUE, MediaType.APPLICATION_JSON_VALUE})
 public ResponseEntity<byte[]> signPdf(
         @RequestParam("file") MultipartFile file,
         @RequestParam("keystore") MultipartFile keystore,
@@ -389,7 +391,7 @@ public ResponseEntity<byte[]> signPdf(
 }
 ```
 
-#### (2) 防腐層組裝器 (Anti-Corruption Layer) - [QuotationResourceAssembler.java](file:///d:/桌面/ModuleWorkSpace/pdf-module/src/main/java/com/example/demo/presentation/assembler/QuotationResourceAssembler.java#L130-L155)
+#### (2) 防腐層組裝器 (Anti-Corruption Layer) - [QuotationResourceAssembler.java](../../../src/main/java/com/example/demo/presentation/assembler/QuotationResourceAssembler.java)
 嚴守單一職責，將 Spring 框架相關之 `MultipartFile` 解構為記憶體二進位 `byte[]`：
 
 ```java
@@ -416,7 +418,7 @@ public SignPdfCommand toSignCommand(
 }
 ```
 
-#### (3) 單據範本規範定義 (Template Method) - [BomQuotationPdfTemplate.java](file:///d:/桌面/ModuleWorkSpace/pdf-module/src/main/java/com/example/demo/infrastructure/openpdf/template/impl/BomQuotationPdfTemplate.java)
+#### (3) 單據範本規範定義 (Template Method) - [BomQuotationPdfTemplate.java](../../../src/main/java/com/example/demo/infrastructure/openpdf/template/impl/BomQuotationPdfTemplate.java)
 具體單據範本直接覆寫規範與視覺客製器 Hook，達到業務差異化隔離：
 
 ```java
@@ -452,7 +454,7 @@ public class BomQuotationPdfTemplate implements PdfDocumentTemplate<QuotationGot
 }
 ```
 
-#### (4) 基礎設施層簽章適配器 (Outbound Adapter) - [PdfBoxSecurityExecutorAdapter.java](file:///d:/桌面/ModuleWorkSpace/pdf-module/src/main/java/com/example/demo/infrastructure/adapter/PdfBoxSecurityExecutorAdapter.java#L195-L315)
+#### (4) 基礎設施層簽章適配器 (Outbound Adapter) - [PdfBoxSecurityExecutorAdapter.java](../../../src/main/java/com/example/demo/infrastructure/adapter/PdfBoxSecurityExecutorAdapter.java)
 負責動態綁定範本、解鎖 PKCS#12 金鑰庫並執行增量簽署：
 
 ```java
@@ -507,7 +509,7 @@ private byte[] signPdfWithTemplate(SignPdfCommand command, PdfDocumentTemplate<?
 
 ### 7.4 整合測試實務代碼範例
 
-參考專案實測 [PdfBoxSecurityExecutorAdapterTest.java](file:///d:/桌面/ModuleWorkSpace/pdf-module/src/test/java/com/example/demo/infrastructure/adapter/PdfBoxSecurityExecutorAdapterTest.java#L235-L270)：
+參考專案實測 [PdfBoxSecurityExecutorAdapterTest.java](../../../src/test/java/com/example/demo/infrastructure/adapter/PdfBoxSecurityExecutorAdapterTest.java)：
 
 ```java
 @SpringBootTest
@@ -561,9 +563,9 @@ class QuotationSignatureIntegrationTest {
 
 ## 8. 相關原始碼與參考指引
 
-- **簽章核心適配器**：[PdfBoxSecurityExecutorAdapter.java](file:///d:/桌面/ModuleWorkSpace/pdf-module/src/main/java/com/example/demo/infrastructure/adapter/PdfBoxSecurityExecutorAdapter.java)
-- **CMS 串流簽章介面**：[BouncyCastlePdfBoxSignatureInterface.java](file:///d:/桌面/ModuleWorkSpace/pdf-module/src/main/java/com/example/demo/infrastructure/pdfbox/security/BouncyCastlePdfBoxSignatureInterface.java)
-- **BOM 專屬防偽印章客製器**：[BomQuotationVisualSignatureCustomizer.java](file:///d:/桌面/ModuleWorkSpace/pdf-module/src/main/java/com/example/demo/infrastructure/pdfbox/security/customizer/BomQuotationVisualSignatureCustomizer.java)
-- **簽章規範契約介面**：[PdfSignaturePolicy.java](file:///d:/桌面/ModuleWorkSpace/pdf-module/src/main/java/com/example/demo/infrastructure/pdfbox/security/policy/PdfSignaturePolicy.java)
-- **自簽憑證動態生成測試**：[PdfBoxSecurityExecutorAdapterTest.java](file:///d:/桌面/ModuleWorkSpace/pdf-module/src/test/java/com/example/demo/infrastructure/adapter/PdfBoxSecurityExecutorAdapterTest.java)
+- **簽章核心適配器**：[PdfBoxSecurityExecutorAdapter.java](../../../src/main/java/com/example/demo/infrastructure/adapter/PdfBoxSecurityExecutorAdapter.java)
+- **CMS 串流簽章介面**：[BouncyCastlePdfBoxSignatureInterface.java](../../../src/main/java/com/example/demo/infrastructure/pdfbox/security/BouncyCastlePdfBoxSignatureInterface.java)
+- **BOM 專屬防偽印章客製器**：[BomQuotationVisualSignatureCustomizer.java](../../../src/main/java/com/example/demo/infrastructure/pdfbox/security/customizer/impl/BomQuotationVisualSignatureCustomizer.java)
+- **簽章規範契約介面**：[PdfSignaturePolicy.java](../../../src/main/java/com/example/demo/infrastructure/pdfbox/security/policy/PdfSignaturePolicy.java)
+- **自簽憑證動態生成測試**：[PdfBoxSecurityExecutorAdapterTest.java](../../../src/test/java/com/example/demo/infrastructure/adapter/PdfBoxSecurityExecutorAdapterTest.java)
 

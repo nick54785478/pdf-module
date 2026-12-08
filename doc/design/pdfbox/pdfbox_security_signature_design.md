@@ -1,6 +1,6 @@
 # Apache PDFBox 3.x 安全防護、數位簽章與單據範本自定義規範體系設計文檔 (PDFBox Security & Signature Architecture Design)
 
-> 🔗 回到 [技術設計文檔導覽 (doc/design/README.md)](file:///d:/桌面/ModuleWorkSpace/pdf-module/doc/design/README.md) 或 [專案根目錄 README.md](file:///d:/桌面/ModuleWorkSpace/pdf-module/README.md)
+> 🔗 回到 [技術設計文檔導覽 (doc/design/README.md)](../README.md) 或 [專案根目錄 README.md](../../../README.md)
 
 ---
 
@@ -74,7 +74,7 @@ flowchart TD
 ```
 
 > 📘 **深入閱讀**：關於底層密碼學 ByteRange 挖洞計算、CMS 簽名細節、本機 `keytool` 自簽產製與企業級 AATL / HSM Secret 管理實踐，請參閱專屬指南：
-> [PDF 數位簽章完整流程與憑證密鑰管理實戰指南 (pdf_digital_signature_workflow_and_secret_guide.md)](file:///d:/桌面/ModuleWorkSpace/pdf-module/doc/design/pdfbox/pdf_digital_signature_workflow_and_secret_guide.md)。
+> [PDF 數位簽章完整流程與憑證密鑰管理實戰指南 (pdf_digital_signature_workflow_and_secret_guide.md)](pdf_digital_signature_workflow_and_secret_guide.md)。
 
 ---
 
@@ -82,32 +82,32 @@ flowchart TD
 
 ### 3.1 範本抽象契約擴充
 
-在 `PdfDocumentTemplate<T>` 中宣告以下 Hook 方法：
+在 `PdfDocumentTemplate<T>` 介面中宣告以下預設 Hook 方法：
 
 ```java
-public abstract class PdfDocumentTemplate<T> {
+public interface PdfDocumentTemplate<T> {
     /** 範本唯一識別名稱 (預設為類別 SimpleName 小寫) */
-    public String getTemplateName() {
+    default String getTemplateName() {
         return getClass().getSimpleName().toLowerCase();
     }
 
     /** 該單據範本專屬的數位簽章規範 (若為 null 則採用系統預設規範) */
-    public PdfSignaturePolicy getSignaturePolicy() {
+    default PdfSignaturePolicy getSignaturePolicy() {
         return null;
     }
 
     /** 該單據範本專屬的視覺印章客製器 (若為 null 則採用系統預設客製器) */
-    public PdfVisualSignatureCustomizer getVisualSignatureCustomizer() {
+    default PdfVisualSignatureCustomizer getVisualSignatureCustomizer() {
         return null;
     }
 
     /** 該單據預設簽署理由 */
-    public String getDefaultSignatureReason() {
+    default String getDefaultSignatureReason() {
         return null;
     }
 
     /** 該單據預設簽署地點 */
-    public String getDefaultSignatureLocation() {
+    default String getDefaultSignatureLocation() {
         return null;
     }
 }
@@ -119,7 +119,7 @@ public abstract class PdfDocumentTemplate<T> {
 
 ```java
 @Component
-public class BomQuotationPdfTemplate extends PdfDocumentTemplate<QuotationGottenResult> {
+public class BomQuotationPdfTemplate implements PdfDocumentTemplate<QuotationGottenResult> {
     
     @Override
     public String getTemplateName() {
